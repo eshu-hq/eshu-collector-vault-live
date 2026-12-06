@@ -144,8 +144,8 @@ func TestRunClaimWritesOneValidResultToStdout(t *testing.T) {
 		if result.Claim.FencingToken != "7" || result.Generation.ID != "vault_live:generation-9" {
 			t.Fatalf("claim/generation not echoed: %+v %+v", result.Claim, result.Generation)
 		}
-		if result.Generation.FreshnessHint != "complete" {
-			t.Fatalf("FreshnessHint=%q, want complete", result.Generation.FreshnessHint)
+		if digest, ok := strings.CutPrefix(result.Generation.FreshnessHint, "complete:"); !ok || len(digest) != 64 {
+			t.Fatalf("FreshnessHint=%q, want complete:<64-hex-sha256>", result.Generation.FreshnessHint)
 		}
 		if _, err := sdk.NewValidator(collector.Contract()).ValidateResult(result); err != nil {
 			t.Fatalf("ValidateResult() error = %v", err)

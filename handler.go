@@ -144,10 +144,7 @@ func (h Handler) Handle(ctx context.Context, request sdk.Request) (sdk.Result, e
 	if observedAt.IsZero() {
 		observedAt = h.now()
 	}
-	freshnessHint := "complete"
-	if hasCoverageWarning(facts) {
-		freshnessHint = "partial"
-	}
+	freshnessHint := contentFreshnessHint(facts)
 	latency := elapsedMS(started, h.now())
 	h.logLine(map[string]any{
 		"event": "complete", "scope": target.ScopeID,
