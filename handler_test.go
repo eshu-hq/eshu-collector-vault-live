@@ -129,9 +129,7 @@ func TestHandleCompleteEchoesClaimAndValidates(t *testing.T) {
 	if result.Generation.ID != claim.GenerationID {
 		t.Fatalf("Generation.ID = %q, want %q", result.Generation.ID, claim.GenerationID)
 	}
-	if result.Generation.FreshnessHint != "complete" {
-		t.Fatalf("FreshnessHint = %q, want complete for full coverage", result.Generation.FreshnessHint)
-	}
+	assertFreshnessDigestFormat(t, result.Generation.FreshnessHint, "complete:")
 	if len(result.Facts) != 1 {
 		t.Fatalf("facts = %d, want 1", len(result.Facts))
 	}
@@ -163,9 +161,7 @@ func TestHandleMarksPartialFreshnessOnCoverageWarning(t *testing.T) {
 	if result.State != sdk.ResultComplete {
 		t.Fatalf("State = %q, want complete (one family failure must not fail the generation)", result.State)
 	}
-	if result.Generation.FreshnessHint != "partial" {
-		t.Fatalf("FreshnessHint = %q, want partial for partial coverage", result.Generation.FreshnessHint)
-	}
+	assertFreshnessDigestFormat(t, result.Generation.FreshnessHint, "partial:")
 	sawWarning := false
 	for _, fact := range result.Facts {
 		if fact.Kind == "secrets_iam_coverage_warning" {
