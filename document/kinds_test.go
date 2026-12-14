@@ -7,14 +7,14 @@ import (
 	"testing"
 )
 
-// TestFactKindVocabularyIsStable locks the emitted vocabulary: eight kinds,
+// TestFactKindVocabularyIsStable locks the emitted vocabulary: nine kinds,
 // no duplicates, no blanks. Adding a kind is a contract change that must
 // flow through the SDK pin test, the census record, and review.
 func TestFactKindVocabularyIsStable(t *testing.T) {
 	t.Parallel()
 
-	if len(FactKinds) != 8 {
-		t.Fatalf("FactKinds holds %d kinds, want 8", len(FactKinds))
+	if len(FactKinds) != 9 {
+		t.Fatalf("FactKinds holds %d kinds, want 9", len(FactKinds))
 	}
 	seen := make(map[string]struct{}, len(FactKinds))
 	for _, kind := range FactKinds {

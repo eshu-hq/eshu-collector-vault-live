@@ -37,10 +37,12 @@ ACL means access control list. KV means Vault's key-value secrets
 engine.
 
 Two safety properties shape everything here. The client refuses KV
-`/data/` reads, so no code path can read a secret value. And names
-and paths are fingerprinted with a keyed hash (HMAC, a one-way
-fingerprint that needs a secret key) before emission, so facts
-carry stable fingerprints instead of raw Vault names.
+`/data/` reads and credential endpoints, so no code path can read a
+secret value or a credential. And every join key is a keyed hash
+(HMAC, a one-way fingerprint that needs a secret key), so facts join
+on stable fingerprints. Structural names such as mount paths and
+policy names travel in plaintext next to those fingerprints; see
+[Facts](../reference/facts.md#whats-plaintext-and-what-isnt).
 
 ## Boundaries: what this never does
 
@@ -48,7 +50,12 @@ carry stable fingerprints instead of raw Vault names.
   It holds no Postgres, graph, queue, lease, or workflow handle,
   and it never imports the Eshu core module.
 - It never reads a KV secret value; `/data/` reads are refused.
-- It never emits a raw Vault name or path; fingerprints replace them.
+- It never reads a credential: AppRole `role-id` and `secret-id`,
+  dynamic `creds`, key `export`, tokens, and leases are refused.
+- It never emits a secret value, parameter or claim value, or an
+  email-shaped identity name. Structural names (mount paths, role
+  and policy names, ACL path patterns, KV paths) are emitted next to
+  their keyed fingerprints.
 - It never accepts a token from config or logs one.
 - It never changes Vault; every API call is a read or list.
 

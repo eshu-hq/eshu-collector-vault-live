@@ -204,6 +204,9 @@ func TestParityGenerationBindingAndConfidence(t *testing.T) {
 		"alias": func() (sdk.Fact, error) {
 			return NewIdentityAliasFact(ctx, IdentityAlias{AliasID: "a", EntityID: "e", MountPath: "kubernetes/"}, "")
 		},
+		"group": func() (sdk.Fact, error) {
+			return NewIdentityGroupFact(ctx, IdentityGroup{GroupID: "g"}, "")
+		},
 		"kv": func() (sdk.Fact, error) {
 			return NewKVMetadataFact(ctx, KVMetadata{MountPath: "secret/", Path: "p"}, "")
 		},
@@ -268,6 +271,9 @@ func TestParityCredentialedSourceURINeverPersists(t *testing.T) {
 		},
 		"alias": func() (sdk.Fact, error) {
 			return NewIdentityAliasFact(ctx, IdentityAlias{AliasID: "a", EntityID: "e", MountPath: "kubernetes/"}, "")
+		},
+		"group": func() (sdk.Fact, error) {
+			return NewIdentityGroupFact(ctx, IdentityGroup{GroupID: "g"}, "")
 		},
 		"kv": func() (sdk.Fact, error) {
 			return NewKVMetadataFact(ctx, KVMetadata{MountPath: "secret/", Path: "p"}, "")

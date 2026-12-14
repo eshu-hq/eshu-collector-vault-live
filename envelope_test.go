@@ -19,14 +19,12 @@ func mustTestKey(t *testing.T) redactionKey {
 	return key
 }
 
-// TestFactBuildersRedactRawVaultMaterial proves the redaction boundary across
-// every Vault fact family: raw mount paths, accessors, role names, policy
-// names, ACL rule paths, identity ids/names, KV paths, custom-metadata key
-// names, bound ServiceAccount names/namespaces, and the Vault namespace must
-// never appear verbatim in any emitted payload, because the builders
-// fingerprint them. It scans nested values (slices, maps) so a leak in a
-// fingerprint list or the ACL rules slice cannot slip past a top-level scan.
-func TestFactBuildersRedactRawVaultMaterial(t *testing.T) {
+// TestFactBuildersKeepFingerprintsOpaque proves the fingerprint boundary
+// across every Vault fact family: structural names now travel in plaintext
+// fields (eshu-hq/eshu-collector-vault-live#34), but no *_fingerprint(s) or
+// *_join_key(s) field may ever carry a raw value. It scans nested values so a
+// leak inside a fingerprint list or the ACL rules slice cannot slip past.
+func TestFactBuildersKeepFingerprintsOpaque(t *testing.T) {
 	t.Parallel()
 
 	sentinels := []string{
@@ -89,14 +87,52 @@ func TestFactBuildersRedactRawVaultMaterial(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: error = %v", name, err)
 		}
-		for key, val := range fact.Payload {
-			for _, sentinel := range sentinels {
-				if envelopePayloadContains(val, sentinel) {
-					t.Fatalf("%s: payload[%q] leaks raw Vault material %q", name, key, sentinel)
-				}
+		for _, sentinel := range sentinels {
+			if key, leaked := fingerprintFieldContains(fact.Payload, sentinel); leaked {
+				t.Fatalf("%s: fingerprint field %q carries raw Vault material %q", name, key, sentinel)
 			}
 		}
 	}
+}
+
+// isFingerprintField reports whether a payload key holds keyed fingerprints
+// or join keys, which must stay opaque.
+func isFingerprintField(key string) bool {
+	for _, suffix := range []string{"_fingerprint", "_fingerprints", "_join_key", "_join_keys"} {
+		if strings.HasSuffix(key, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+// fingerprintFieldContains reports the first fingerprint or join-key field,
+// at any depth, whose value contains needle.
+func fingerprintFieldContains(v any, needle string) (string, bool) {
+	switch typed := v.(type) {
+	case map[string]any:
+		for key, item := range typed {
+			if isFingerprintField(key) && envelopePayloadContains(item, needle) {
+				return key, true
+			}
+			if key, ok := fingerprintFieldContains(item, needle); ok {
+				return key, true
+			}
+		}
+	case []map[string]any:
+		for _, item := range typed {
+			if key, ok := fingerprintFieldContains(item, needle); ok {
+				return key, true
+			}
+		}
+	case []any:
+		for _, item := range typed {
+			if key, ok := fingerprintFieldContains(item, needle); ok {
+				return key, true
+			}
+		}
+	}
+	return "", false
 }
 
 // envelopePayloadContains reports whether needle appears verbatim in any

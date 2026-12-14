@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	sdktransport "github.com/eshu-hq/eshu-sdk/collector/transport"
@@ -19,11 +20,15 @@ import (
 // every request records its token, namespace, and list flag for assertions.
 type vaultStub struct {
 	t         *testing.T
+	mu        sync.Mutex
 	routes    map[string]string
 	codes     map[string]int
+	nsRoutes  map[string]map[string]string
 	lastToken string
 	lastNS    string
 	lastList  map[string]bool
+	// hits counts requests per namespace-qualified path ("ns|/v1/...").
+	hits map[string]int
 }
 
 func newVaultStub(t *testing.T) *vaultStub {
@@ -32,15 +37,49 @@ func newVaultStub(t *testing.T) *vaultStub {
 		t:        t,
 		routes:   map[string]string{},
 		codes:    map[string]int{},
+		nsRoutes: map[string]map[string]string{},
 		lastList: map[string]bool{},
+		hits:     map[string]int{},
 	}
+}
+
+// hitCount returns how many requests reached path in namespace ns.
+func (s *vaultStub) hitCount(ns, path string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.hits[ns+"|"+path]
+}
+
+// requestedPaths returns every requested namespace-qualified path.
+func (s *vaultStub) requestedPaths() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]string, 0, len(s.hits))
+	for key := range s.hits {
+		out = append(out, key)
+	}
+	return out
 }
 
 func (s *vaultStub) handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
 		s.lastToken = r.Header.Get("X-Vault-Token")
 		s.lastNS = r.Header.Get("X-Vault-Namespace")
 		s.lastList[r.URL.Path] = r.URL.Query().Get("list") == "true"
+		s.hits[s.lastNS+"|"+r.URL.Path]++
+		if s.lastNS != "" {
+			if body, ok := s.nsRoutes[s.lastNS][r.URL.Path]; ok {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(body))
+				return
+			}
+			if _, scoped := s.nsRoutes[s.lastNS]; scoped {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+		}
 		if code, ok := s.codes[r.URL.Path]; ok {
 			if raw := r.Header.Get("X-Test-Retry-After"); raw != "" {
 				w.Header().Set("Retry-After", raw)
@@ -103,11 +142,14 @@ func TestNewHTTPAdapterNormalizes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newHTTPAdapter: %v", err)
 	}
-	if a.address != "http://vault:8200" || a.token != "tok" || a.namespace != "ns/" {
+	if a.address != "http://vault:8200" || a.token != "tok" || a.namespace != "ns" {
 		t.Fatalf("unexpected normalization: %+v", a)
 	}
 	if a.httpClient == nil {
 		t.Fatal("nil http client should select the SDK default")
+	}
+	if a.httpClient.CheckRedirect == nil {
+		t.Fatal("adapter client must refuse redirects")
 	}
 }
 

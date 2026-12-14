@@ -4,12 +4,10 @@
 package collector
 
 import (
-	"context"
 	"fmt"
 	"net/url"
 	"slices"
 	"strings"
-	"time"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 
@@ -76,115 +74,6 @@ func (c *Collector) ResolveTarget(scopeID string) (TargetConfig, error) {
 		strings.TrimSpace(scopeID),
 		c.collectorInstanceID,
 	)
-}
-
-// Collect reads metadata from the Vault Client for one target and returns
-// redacted reported-confidence SDK facts covering all seven Vault metadata
-// fact families. It performs no graph writes and never reads a secret value.
-//
-// Collection is per-family resilient: a single family's list failure (for
-// example a permission-scoped read) emits a redacted
-// secrets_iam_coverage_warning fact (source_state=partial,
-// resource_scope=<family>) and collection continues, so one denied family does
-// not lose the whole generation. The partial state is therefore explicit in
-// the facts, never silently complete. Context cancellation and a malformed
-// observation (a build error) remain fatal.
-func (c *Collector) Collect(
-	ctx context.Context,
-	target TargetConfig,
-	boundary Boundary,
-) ([]sdk.Fact, time.Time, error) {
-	client, err := c.newClient(target)
-	if err != nil {
-		return nil, time.Time{}, err
-	}
-	if client == nil {
-		return nil, time.Time{}, fmt.Errorf("vault client is required")
-	}
-	// Sanitize the Vault endpoint URL once: a credential-bearing address
-	// (basic-auth userinfo or a token query param) must never reach a fact's
-	// SourceRef. Every family and the context use the sanitized form. The
-	// target address backs the source URI when no explicit source_uri is
-	// configured so the host-required SourceRef URI is never blank.
-	uri := sanitizeVaultSourceURI(firstNonBlank(target.SourceURI, target.Address))
-	vaultCtx := EnvelopeContext{
-		VaultClusterID:      target.VaultClusterID,
-		Namespace:           target.Namespace,
-		ScopeID:             boundary.ScopeID,
-		GenerationID:        boundary.GenerationID,
-		CollectorInstanceID: c.collectorInstanceID,
-		FencingToken:        boundary.FencingToken,
-		ObservedAt:          boundary.ObservedAt,
-		SourceURI:           uri,
-		SourceSystem:        boundary.SourceSystem,
-		Key:                 c.key,
-	}
-	var facts []sdk.Fact
-
-	if facts, err = collectFamily(ctx, facts, vaultCtx, vaultFamilyAuthMounts,
-		func() ([]AuthMount, error) { return client.ListAuthMounts(ctx) },
-		func(m AuthMount) (sdk.Fact, error) { return NewAuthMountFact(vaultCtx, m, "") }); err != nil {
-		return nil, time.Time{}, err
-	}
-	if facts, err = collectFamily(ctx, facts, vaultCtx, vaultFamilyAuthRoles,
-		func() ([]AuthRole, error) { return client.ListAuthRoles(ctx) },
-		func(r AuthRole) (sdk.Fact, error) { return NewAuthRoleFact(vaultCtx, r, "") }); err != nil {
-		return nil, time.Time{}, err
-	}
-	if facts, err = collectFamily(ctx, facts, vaultCtx, vaultFamilyACLPolicies,
-		func() ([]ACLPolicy, error) { return client.ListACLPolicies(ctx) },
-		func(p ACLPolicy) (sdk.Fact, error) { return NewACLPolicyFact(vaultCtx, p, "") }); err != nil {
-		return nil, time.Time{}, err
-	}
-	if facts, err = collectFamily(ctx, facts, vaultCtx, vaultFamilyIdentityEntities,
-		func() ([]IdentityEntity, error) { return client.ListIdentityEntities(ctx) },
-		func(e IdentityEntity) (sdk.Fact, error) { return NewIdentityEntityFact(vaultCtx, e, "") }); err != nil {
-		return nil, time.Time{}, err
-	}
-	if facts, err = collectFamily(ctx, facts, vaultCtx, vaultFamilyIdentityAliases,
-		func() ([]IdentityAlias, error) { return client.ListIdentityAliases(ctx) },
-		func(a IdentityAlias) (sdk.Fact, error) { return NewIdentityAliasFact(vaultCtx, a, "") }); err != nil {
-		return nil, time.Time{}, err
-	}
-	if facts, err = collectFamily(ctx, facts, vaultCtx, vaultFamilyKVMetadata,
-		func() ([]KVMetadata, error) { return client.ListKVMetadata(ctx) },
-		func(m KVMetadata) (sdk.Fact, error) { return NewKVMetadataFact(vaultCtx, m, "") }); err != nil {
-		return nil, time.Time{}, err
-	}
-	if facts, err = collectFamily(ctx, facts, vaultCtx, vaultFamilySecretEngineMounts,
-		func() ([]SecretEngineMount, error) { return client.ListSecretEngineMounts(ctx) },
-		func(m SecretEngineMount) (sdk.Fact, error) { return NewSecretEngineMountFact(vaultCtx, m, "") }); err != nil {
-		return nil, time.Time{}, err
-	}
-
-	return facts, boundary.ObservedAt, nil
-}
-
-// collectFamily lists one Vault fact family and maps it to facts. A list
-// error emits a redacted secrets_iam_coverage_warning (resource_scope=family)
-// and returns it instead of failing the whole generation, except for context
-// cancellation, which is fatal. A build (mapping) error is fatal — it signals
-// a malformed observation, not a source-coverage gap.
-func collectFamily[T any](
-	ctx context.Context,
-	dst []sdk.Fact,
-	vaultCtx EnvelopeContext,
-	family string,
-	list func() ([]T, error),
-	build func(T) (sdk.Fact, error),
-) ([]sdk.Fact, error) {
-	items, err := list()
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil, fmt.Errorf("list vault %s: %w", family, ctx.Err())
-		}
-		warning, werr := NewCoverageWarningFact(vaultCtx, family, "")
-		if werr != nil {
-			return nil, vaultMappingError{err: fmt.Errorf("build vault %s coverage warning: %w", family, werr)}
-		}
-		return append(dst, warning), nil
-	}
-	return collectInto(dst, family, items, build)
 }
 
 // vaultMappingError marks a malformed-observation failure as terminal: the

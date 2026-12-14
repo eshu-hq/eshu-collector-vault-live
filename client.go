@@ -8,11 +8,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
-	"sort"
 	"strings"
 	"time"
 
@@ -22,8 +22,12 @@ import (
 // vaultHTTPTimeout bounds one Vault metadata read.
 const vaultHTTPTimeout = 30 * time.Second
 
-// vaultAuthError marks a 403 from Vault: the token lacks the read-only
-// policy. It carries no token, address, or path.
+// vaultMaxResponseBytes caps one Vault response body. A larger body is a
+// truncation, reported as a coverage gap, never decoded partially.
+const vaultMaxResponseBytes = 8 << 20
+
+// vaultAuthError marks a 401 or 403 from Vault: the token is invalid or lacks
+// the read-only policy for a path. It carries no token, address, or path.
 type vaultAuthError struct {
 	statusCode int
 }
@@ -39,6 +43,10 @@ type httpAdapter struct {
 	address    string
 	token      string
 	namespace  string
+	// kvMaxDepth and kvMaxPaths override the KV walk bounds when positive;
+	// zero selects kvMaxRecursion and kvMaxPathsScan.
+	kvMaxDepth int
+	kvMaxPaths int
 }
 
 // newHTTPAdapter creates a metadata-only Vault adapter. It does not validate
@@ -57,34 +65,94 @@ func newHTTPAdapter(address, token, namespace string, httpClient *http.Client) (
 	if httpClient == nil {
 		httpClient = sdktransport.DefaultHTTPClient(vaultHTTPTimeout)
 	}
+	// Copy the caller's client so refusing redirects never mutates a shared
+	// value. Following a redirect would replay X-Vault-Token to the Location
+	// target (net/http strips only standard auth headers) and would send a
+	// path guardRequestPath never inspected.
+	guarded := *httpClient
+	guarded.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
 	return &httpAdapter{
-		httpClient: httpClient,
+		httpClient: &guarded,
 		address:    strings.TrimRight(base.String(), "/"),
 		token:      strings.TrimSpace(token),
-		namespace:  strings.TrimSpace(namespace),
+		namespace:  canonicalNamespace(namespace),
 	}, nil
+}
+
+// WithNamespace returns a copy of the adapter scoped to an absolute Vault
+// namespace path; the token and transport are shared. Every spelling of the
+// root namespace sends no X-Vault-Namespace header.
+func (a *httpAdapter) WithNamespace(namespace string) Client {
+	scoped := *a
+	scoped.namespace = canonicalNamespace(namespace)
+	return &scoped
 }
 
 // errForbiddenDataPath is returned if any request would touch a KV data path —
 // the in-code guarantee that the adapter never reads a secret value.
-var errForbiddenDataPath = fmt.Errorf("vault: refusing to request a KV /data/ path (metadata-only)")
+var errForbiddenDataPath = errors.New("vault: refusing to request a KV /data/ path (metadata-only)")
 
 // errForbiddenPathTraversal is returned if a constructed path contains a "."
-// or ".." segment, which a Vault-returned key name could otherwise use to
-// escape the metadata subtree.
-var errForbiddenPathTraversal = fmt.Errorf("vault: refusing a path with a traversal segment")
+// or ".." segment (raw or percent-encoded), which a Vault-returned key name
+// could otherwise use to escape the metadata subtree.
+var errForbiddenPathTraversal = errors.New("vault: refusing a path with a traversal segment")
+
+// errForbiddenCredentialPath is returned if a request would touch an
+// endpoint that issues or reveals credential material: AppRole role-id and
+// secret-id, dynamic creds, key export, token, cubbyhole, wrapping, lease,
+// and raw-storage paths.
+var errForbiddenCredentialPath = errors.New("vault: refusing a credential, token, or lease endpoint (metadata-only)")
+
+// errResponseTooLarge marks a body over vaultMaxResponseBytes. Callers record
+// it as a truncated_response_body coverage gap.
+var errResponseTooLarge = errors.New("vault: response body exceeds the metadata size limit")
+
+// errNamespacesUnsupported marks a sys/namespaces 404 that carries a Vault
+// error ("unsupported path"): the server has no namespace support, as
+// distinct from a namespace with no children (a 404 with no errors).
+var errNamespacesUnsupported = errors.New("vault: namespaces are not supported by this server")
+
+// errNamespaceNotFound marks a 404 whose Vault error says the request's
+// namespace does not exist. It is never read as an empty listing: a missing
+// child namespace is a coverage gap, and a missing target namespace fails the
+// claim as a configuration error.
+var errNamespaceNotFound = errors.New("vault: namespace not found")
+
+// errRedirectRefused marks a 3xx response. The adapter never follows a
+// redirect, so the token never reaches another host and every requested path
+// passes guardRequestPath.
+var errRedirectRefused = errors.New("vault: refusing to follow a redirect")
+
+// errMalformedResponse marks a 200 body that is not the expected JSON shape.
+// It is a coverage gap, not a transient failure: retrying the same body
+// cannot succeed. It wraps no body bytes.
+var errMalformedResponse = errors.New("vault: malformed metadata response")
+
+// vaultResponse is the outcome of one metadata request.
+type vaultResponse struct {
+	found bool
+	// unsupported reports a 404 whose body names an error, as Vault answers
+	// for a path no backend serves.
+	unsupported bool
+}
 
 // doRequest issues one GET against /v1/<path>, optionally as a LIST, and
-// decodes the JSON body into out. It rejects any traversal segment and any KV
-// data path before the request is made, so a hostile Vault LIST response
-// cannot redirect the adapter to a non-metadata or secret-value path.
+// decodes the JSON body into out. It reports false, nil for a 404.
 func (a *httpAdapter) doRequest(ctx context.Context, path string, list bool, out any) (bool, error) {
+	resp, err := a.do(ctx, path, list, out)
+	return resp.found, err
+}
+
+// do runs one metadata request. Every path guard runs before the request is
+// made, on both the escaped and the decoded form of the path, so a hostile
+// Vault LIST response cannot redirect the adapter to a secret-value or
+// credential endpoint through percent-encoding.
+func (a *httpAdapter) do(ctx context.Context, path string, list bool, out any) (vaultResponse, error) {
 	clean := strings.TrimLeft(path, "/")
-	if hasTraversalSegment(clean) {
-		return false, errForbiddenPathTraversal
-	}
-	if isKVDataPath(clean) {
-		return false, errForbiddenDataPath
+	if err := guardRequestPath(clean); err != nil {
+		return vaultResponse{}, err
 	}
 	endpoint := a.address + "/v1/" + clean
 	if list {
@@ -92,7 +160,7 @@ func (a *httpAdapter) doRequest(ctx context.Context, path string, list bool, out
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return false, vaultTransportError("build request", err)
+		return vaultResponse{}, vaultTransportError("build request", err)
 	}
 	req.Header.Set("X-Vault-Token", a.token)
 	if a.namespace != "" {
@@ -100,33 +168,69 @@ func (a *httpAdapter) doRequest(ctx context.Context, path string, list bool, out
 	}
 	resp, err := a.httpClient.Do(req)
 	if err != nil {
-		return false, vaultTransportError("request", err)
+		return vaultResponse{}, vaultTransportError("request", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
 	case http.StatusOK:
 	case http.StatusNotFound:
-		return false, nil
-	case http.StatusForbidden:
-		return false, vaultAuthError{statusCode: resp.StatusCode}
+		vaultErrors := notFoundErrors(resp.Body)
+		if namesMissingNamespace(vaultErrors) {
+			return vaultResponse{}, errNamespaceNotFound
+		}
+		return vaultResponse{unsupported: len(vaultErrors) > 0}, nil
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return vaultResponse{}, vaultAuthError{statusCode: resp.StatusCode}
 	default:
-		return false, sdktransport.HTTPError{
+		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+			return vaultResponse{}, errRedirectRefused
+		}
+		return vaultResponse{}, sdktransport.HTTPError{
 			Provider:   "vault",
 			StatusCode: resp.StatusCode,
 			Message:    http.StatusText(resp.StatusCode),
 			RetryAfter: sdktransport.ParseRetryAfterHeader(resp.Header.Get("Retry-After")),
 		}
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, vaultMaxResponseBytes+1))
 	if err != nil {
-		return false, vaultTransportError("read body", err)
+		return vaultResponse{}, vaultTransportError("read body", err)
+	}
+	if len(body) > vaultMaxResponseBytes {
+		return vaultResponse{}, errResponseTooLarge
 	}
 	if out != nil {
 		if err := json.Unmarshal(body, out); err != nil {
-			return false, vaultTransportError("decode response", err)
+			return vaultResponse{}, errMalformedResponse
 		}
 	}
-	return true, nil
+	return vaultResponse{found: true}, nil
+}
+
+// notFoundErrors returns the Vault "errors" list of a 404 body, or nil.
+// Vault answers an empty LIST with a bare 404 and an unrouted path with a
+// 404 naming the error.
+func notFoundErrors(body io.Reader) []string {
+	var payload struct {
+		Errors []string `json:"errors"`
+	}
+	raw, err := io.ReadAll(io.LimitReader(body, 64<<10))
+	if err != nil || json.Unmarshal(raw, &payload) != nil {
+		return nil
+	}
+	return payload.Errors
+}
+
+// namesMissingNamespace reports whether a 404 error list says the request's
+// namespace does not exist, as Vault Enterprise and OpenBao answer for an
+// unknown X-Vault-Namespace.
+func namesMissingNamespace(vaultErrors []string) bool {
+	for _, message := range vaultErrors {
+		if strings.Contains(strings.ToLower(message), "namespace not found") {
+			return true
+		}
+	}
+	return false
 }
 
 // vaultTransportError wraps a raw HTTP transport failure. It carries no
@@ -134,37 +238,6 @@ func (a *httpAdapter) doRequest(ctx context.Context, path string, list bool, out
 // facts, statuses, or logs (the handler only records the failure class).
 func vaultTransportError(_ string, err error) error {
 	return sdktransport.HTTPError{Provider: "vault", Message: "request failed", Cause: err}
-}
-
-// isKVDataPath reports whether a Vault path addresses a KV secret-data
-// operation (which must never be read). It scans segments left to right and
-// is positional, not a substring match: a "data" segment seen before any
-// "metadata" segment is treated as a KV data operation, while a "metadata"
-// segment seen first means any later "data" is just a secret legitimately
-// named "data" under .../metadata/... and is allowed.
-func isKVDataPath(path string) bool {
-	for _, segment := range strings.Split(strings.ToLower(path), "/") {
-		switch segment {
-		case "metadata":
-			return false
-		case "data":
-			return true
-		}
-	}
-	return false
-}
-
-// hasTraversalSegment reports whether any path segment is "." or "..", which
-// a Vault-returned key name could use to escape the intended subtree.
-// url.PathEscape does not encode dots, so this guard is required in addition
-// to per-segment escaping.
-func hasTraversalSegment(path string) bool {
-	for _, segment := range strings.Split(path, "/") {
-		if segment == "." || segment == ".." {
-			return true
-		}
-	}
-	return false
 }
 
 // listKeys issues a LIST and returns the child keys, or nil if the path is
@@ -211,209 +284,24 @@ func durationSeconds(raw json.RawMessage) int {
 	return 0
 }
 
-// pathEscape escapes a single Vault path segment for use in a request path.
-func pathEscape(segment string) string {
-	return url.PathEscape(strings.TrimSuffix(segment, "/"))
-}
-
-// mountInfo is the shared sys/auth and sys/mounts entry shape.
-type mountInfo struct {
-	Type     string `json:"type"`
-	Accessor string `json:"accessor"`
-	Local    bool   `json:"local"`
-	Config   struct {
-		DefaultLeaseTTL json.RawMessage `json:"default_lease_ttl"`
-		MaxLeaseTTL     json.RawMessage `json:"max_lease_ttl"`
-	} `json:"config"`
-	Options map[string]string `json:"options"`
-}
-
-func (a *httpAdapter) listMounts(ctx context.Context, path string) (map[string]mountInfo, error) {
+// ListNamespaces lists the direct child namespaces of the adapter's
+// namespace. A 404 naming an error means the server has no namespace support
+// (errNamespacesUnsupported); a bare 404 means no children.
+func (a *httpAdapter) ListNamespaces(ctx context.Context) ([]string, error) {
 	var payload struct {
-		Data map[string]mountInfo `json:"data"`
+		Data struct {
+			Keys []string `json:"keys"`
+		} `json:"data"`
 	}
-	if _, err := a.doRequest(ctx, path, false, &payload); err != nil {
-		return nil, err
-	}
-	return payload.Data, nil
-}
-
-// ListAuthMounts returns auth method mount metadata from sys/auth.
-func (a *httpAdapter) ListAuthMounts(ctx context.Context) ([]AuthMount, error) {
-	mounts, err := a.listMounts(ctx, "sys/auth")
+	resp, err := a.do(ctx, "sys/namespaces", true, &payload)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]AuthMount, 0, len(mounts))
-	for path, info := range mounts {
-		out = append(out, AuthMount{
-			Path: path, Accessor: info.Accessor, Method: info.Type, Local: info.Local,
-			DefaultLeaseTTLSeconds: durationSeconds(info.Config.DefaultLeaseTTL),
-			MaxLeaseTTLSeconds:     durationSeconds(info.Config.MaxLeaseTTL),
-		})
+	if !resp.found {
+		if resp.unsupported {
+			return nil, errNamespacesUnsupported
+		}
+		return nil, nil
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
-	return out, nil
-}
-
-// ListSecretEngineMounts returns secret-engine mount metadata from sys/mounts.
-func (a *httpAdapter) ListSecretEngineMounts(ctx context.Context) ([]SecretEngineMount, error) {
-	mounts, err := a.listMounts(ctx, "sys/mounts")
-	if err != nil {
-		return nil, err
-	}
-	out := make([]SecretEngineMount, 0, len(mounts))
-	for path, info := range mounts {
-		out = append(out, SecretEngineMount{
-			MountPath: path, MountAccessor: info.Accessor, MountType: info.Type, Local: info.Local,
-			KVVersion:              info.Options["version"],
-			DefaultLeaseTTLSeconds: durationSeconds(info.Config.DefaultLeaseTTL),
-			MaxLeaseTTLSeconds:     durationSeconds(info.Config.MaxLeaseTTL),
-		})
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].MountPath < out[j].MountPath })
-	return out, nil
-}
-
-// ListACLPolicies returns ACL policy metadata. The raw policy body is hashed,
-// never stored. Per-rule capability summaries are left empty: parsing the
-// Vault ACL HCL/JSON policy grammar is deferred; the policy name plus content
-// hash are the emitted posture evidence.
-func (a *httpAdapter) ListACLPolicies(ctx context.Context) ([]ACLPolicy, error) {
-	names, err := a.listKeys(ctx, "sys/policies/acl")
-	if err != nil {
-		return nil, err
-	}
-	sort.Strings(names)
-	out := make([]ACLPolicy, 0, len(names))
-	for _, name := range names {
-		var payload struct {
-			Data struct {
-				Name   string `json:"name"`
-				Policy string `json:"policy"`
-			} `json:"data"`
-		}
-		ok, err := a.doRequest(ctx, "sys/policies/acl/"+pathEscape(name), false, &payload)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			continue
-		}
-		out = append(out, ACLPolicy{PolicyName: name, PolicyHash: hashPolicyBody(payload.Data.Policy)})
-	}
-	return out, nil
-}
-
-// ListAuthRoles returns auth role metadata for Kubernetes auth mounts (the
-// IAM-Vault join anchor). Other auth methods are skipped; their role shapes
-// do not carry the ServiceAccount selectors the trust chain needs.
-func (a *httpAdapter) ListAuthRoles(ctx context.Context) ([]AuthRole, error) {
-	mounts, err := a.ListAuthMounts(ctx)
-	if err != nil {
-		return nil, err
-	}
-	var out []AuthRole
-	for _, mount := range mounts {
-		if mount.Method != "kubernetes" {
-			continue
-		}
-		base := "auth/" + strings.TrimRight(mount.Path, "/") + "/role"
-		names, err := a.listKeys(ctx, base)
-		if err != nil {
-			return nil, err
-		}
-		sort.Strings(names)
-		for _, name := range names {
-			var payload struct {
-				Data struct {
-					BoundSANames      []string        `json:"bound_service_account_names"`
-					BoundSANamespaces []string        `json:"bound_service_account_namespaces"`
-					TokenPolicies     []string        `json:"token_policies"`
-					TokenTTL          json.RawMessage `json:"token_ttl"`
-				} `json:"data"`
-			}
-			ok, err := a.doRequest(ctx, base+"/"+pathEscape(name), false, &payload)
-			if err != nil {
-				return nil, err
-			}
-			if !ok {
-				continue
-			}
-			out = append(out, AuthRole{
-				MountPath: mount.Path, RoleName: name, Method: mount.Method,
-				BoundServiceAccountNames:      payload.Data.BoundSANames,
-				BoundServiceAccountNamespaces: payload.Data.BoundSANamespaces,
-				TokenPolicyNames:              payload.Data.TokenPolicies,
-				TokenTTLSeconds:               durationSeconds(payload.Data.TokenTTL),
-			})
-		}
-	}
-	return out, nil
-}
-
-// ListIdentityEntities returns identity entity metadata.
-func (a *httpAdapter) ListIdentityEntities(ctx context.Context) ([]IdentityEntity, error) {
-	ids, err := a.listKeys(ctx, "identity/entity/id")
-	if err != nil {
-		return nil, err
-	}
-	sort.Strings(ids)
-	out := make([]IdentityEntity, 0, len(ids))
-	for _, id := range ids {
-		var payload struct {
-			Data struct {
-				Name     string   `json:"name"`
-				Aliases  []any    `json:"aliases"`
-				GroupIDs []string `json:"group_ids"`
-				Disabled bool     `json:"disabled"`
-			} `json:"data"`
-		}
-		ok, err := a.doRequest(ctx, "identity/entity/id/"+pathEscape(id), false, &payload)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			continue
-		}
-		out = append(out, IdentityEntity{
-			EntityID: id, EntityName: payload.Data.Name,
-			AliasCount: len(payload.Data.Aliases), GroupCount: len(payload.Data.GroupIDs),
-			Disabled: payload.Data.Disabled,
-		})
-	}
-	return out, nil
-}
-
-// ListIdentityAliases returns identity alias metadata and mount/entity
-// anchors.
-func (a *httpAdapter) ListIdentityAliases(ctx context.Context) ([]IdentityAlias, error) {
-	ids, err := a.listKeys(ctx, "identity/entity-alias/id")
-	if err != nil {
-		return nil, err
-	}
-	sort.Strings(ids)
-	out := make([]IdentityAlias, 0, len(ids))
-	for _, id := range ids {
-		var payload struct {
-			Data struct {
-				CanonicalID   string `json:"canonical_id"`
-				MountAccessor string `json:"mount_accessor"`
-				MountPath     string `json:"mount_path"`
-				Name          string `json:"name"`
-			} `json:"data"`
-		}
-		ok, err := a.doRequest(ctx, "identity/entity-alias/id/"+pathEscape(id), false, &payload)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			continue
-		}
-		out = append(out, IdentityAlias{
-			AliasID: id, EntityID: payload.Data.CanonicalID, MountPath: payload.Data.MountPath,
-			MountAccessor: payload.Data.MountAccessor, AliasName: payload.Data.Name,
-		})
-	}
-	return out, nil
+	return payload.Data.Keys, nil
 }

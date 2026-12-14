@@ -51,6 +51,12 @@ spec:
         - 1.0.0
       sourceConfidence:
         - reported
+    - kind: vault_identity_group
+      payloadSchemaRef: vault_identity_group
+      schemaVersions:
+        - 1.0.0
+      sourceConfidence:
+        - reported
     - kind: vault_kv_metadata
       payloadSchemaRef: vault_kv_metadata
       schemaVersions:

@@ -41,6 +41,10 @@ const (
 	errorClassRetryable    = "retryable"
 	errorClassNonRetryable = "non_retryable"
 	errorClassRateLimited  = "rate_limited"
+	// errorClassAuthDenied marks a 401/403 from the root probe: the token is
+	// invalid or cannot read sys/auth. It is terminal until an operator fixes
+	// the token or its policy.
+	errorClassAuthDenied = "auth_denied"
 )
 
 // Handler runs one SDK claim. The zero value is usable: it reads the process
@@ -195,7 +199,7 @@ func (h Handler) failureResult(
 		"http_status": responseStatusCode(classified), "latency_ms": latency,
 		"result": requestResult(classified),
 	})
-	if class == errorClassNonRetryable {
+	if isTerminalClass(class) {
 		return terminalResult(claim, started, failureStatus(class, 0, latency))
 	}
 	return retryableResult(claim, started, failureStatus(class, retryAfterSeconds(classified), latency))
@@ -220,6 +224,10 @@ func sourceErrorClass(err error) string {
 	if errors.As(err, &configErr) || errors.As(err, &mappingErr) {
 		return errorClassNonRetryable
 	}
+	var authErr vaultAuthError
+	if errors.As(err, &authErr) {
+		return errorClassAuthDenied
+	}
 	code := responseStatusCode(err)
 	switch {
 	case code == http.StatusTooManyRequests:
@@ -239,8 +247,13 @@ func classifiedSourceFailure(err error) error {
 	return sourceFailure{
 		err:      err,
 		class:    class,
-		terminal: class == errorClassNonRetryable,
+		terminal: isTerminalClass(class),
 	}
+}
+
+// isTerminalClass reports whether a failure class must not be retried.
+func isTerminalClass(class string) bool {
+	return class == errorClassNonRetryable || class == errorClassAuthDenied
 }
 
 type sourceFailure struct {
@@ -258,6 +271,10 @@ func (e sourceFailure) FailureClass() string { return e.class }
 func (e sourceFailure) TerminalFailure() bool { return e.terminal }
 
 func responseStatusCode(err error) int {
+	var authErr vaultAuthError
+	if errors.As(err, &authErr) {
+		return authErr.statusCode
+	}
 	var httpErr sdktransport.HTTPError
 	if !errors.As(err, &httpErr) {
 		return 0
