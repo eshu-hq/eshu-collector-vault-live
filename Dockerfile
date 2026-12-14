@@ -9,16 +9,17 @@
 #   ... seed --dest /home --image-ref REPO@sha256:<digest>
 #       (or COLLECTOR_IMAGE_REF) also stamps the deployed digest into the
 #       seeded manifest; the image cannot embed its own digest.
-FROM golang:1.26.11-alpine@sha256:ae52b5bc6ed045a9ed26ab03dc19327a802a9cc9aa8b27ed57f5c6b60579b0bb AS build
+FROM golang:1.26.12-alpine@sha256:d8fb4fff81351d1107e8cf6e1e542e556dcb78bb55e70631c65813e4a4e685dd AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags='-s -w -buildid=' -o /out/collector ./cmd/collector
 
-# Base digests resolved 2026-11-13 (Go base bumped to 1.26.11 to match go.mod
-# and clear the GO-2026-6859 stdlib race; digest shared with the proven
-# eshu-webhook pin); re-resolve them when bumping either base.
+# Base digests: the Go base was resolved 2026-12-14 (bumped to 1.26.12 to match
+# go.mod, which factschema v0.1.0-rc.25 requires; index digest via
+# `crane digest golang:1.26.12-alpine`); the distroless base was resolved
+# 2026-11-13. Re-resolve them when bumping either base.
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 COPY --from=build /out/collector /usr/local/bin/collector
 USER 65532:65532

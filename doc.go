@@ -18,10 +18,17 @@
 // directory so an init container can install the component without a shell.
 //
 // Every emitted fact carries Vault metadata only (mounts, roles, policies,
-// identity, KV metadata). KV secret values are never read: the client refuses
-// KV /data/ reads, so no code path can wire a secret-value read. Names and
-// paths are HMAC-fingerprinted with the deployment-scoped redaction key before
-// emission; metric labels are bounded enums only. The collector gets no
+// identity entities, aliases, and groups, KV metadata, engine role names). KV
+// secret values are never read: the client refuses KV /data/ reads and every
+// credential endpoint (AppRole role-id/secret-id, creds, export, token,
+// cubbyhole, wrapping, lease) on the raw and percent-decoded path, so no code
+// path can wire a secret-value read. Join keys and fingerprints are
+// HMAC-keyed with the deployment-scoped redaction key; structural names
+// (mount paths, role, policy, and group names, ACL path patterns, KV paths,
+// parameter and claim key names) also travel in plaintext per
+// factschema/secretsiam/v1 rc.25, with email-shaped identity names and
+// credential-shaped descriptions screened out. Metric labels are bounded
+// enums only. The collector gets no
 // Postgres, graph, queue, lease, workflow, or telemetry handle, and it never
 // imports the Eshu core module (boundary_test.go enforces this). The host
 // builds the core fact envelope, validates the result, and owns claims and
@@ -29,7 +36,7 @@
 //
 // The manifest (manifest.yaml, a ComponentPackage) declares the single
 // admitted collector kind (vault_live), the digest-pinned artifact slot, and
-// the eight emitted vault fact kinds at their published schema versions.
+// the nine emitted vault fact kinds at their published schema versions.
 //
 // This repository holds no producer authority until the reviewed cutover
 // (eshu-hq/eshu#8869).

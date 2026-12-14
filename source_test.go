@@ -5,7 +5,7 @@ package collector
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -15,23 +15,35 @@ import (
 )
 
 // fakeVaultClient is a metadata-only test double returning canned metadata
-// for each Vault fact family.
+// for each Vault fact family. Per-mount methods filter by mount path, and
+// children maps child namespace paths to their own doubles.
 type fakeVaultClient struct {
 	authMounts   []AuthMount
 	authRoles    []AuthRole
 	aclPolicies  []ACLPolicy
 	entities     []IdentityEntity
 	aliases      []IdentityAlias
+	groups       []IdentityGroup
 	kvMetadata   []KVMetadata
+	kvGaps       []string
 	engineMounts []SecretEngineMount
+	engineRoles  map[string][]string
+	namespaces   []string
+	children     map[string]*fakeVaultClient
 }
 
 func (c *fakeVaultClient) ListAuthMounts(context.Context) ([]AuthMount, error) {
 	return append([]AuthMount(nil), c.authMounts...), nil
 }
 
-func (c *fakeVaultClient) ListAuthRoles(context.Context) ([]AuthRole, error) {
-	return append([]AuthRole(nil), c.authRoles...), nil
+func (c *fakeVaultClient) ListAuthRoles(_ context.Context, mount AuthMount) ([]AuthRole, error) {
+	var out []AuthRole
+	for _, role := range c.authRoles {
+		if canonicalVaultPath(role.MountPath) == canonicalVaultPath(mount.Path) {
+			out = append(out, role)
+		}
+	}
+	return out, nil
 }
 
 func (c *fakeVaultClient) ListACLPolicies(context.Context) ([]ACLPolicy, error) {
@@ -46,12 +58,37 @@ func (c *fakeVaultClient) ListIdentityAliases(context.Context) ([]IdentityAlias,
 	return append([]IdentityAlias(nil), c.aliases...), nil
 }
 
-func (c *fakeVaultClient) ListKVMetadata(context.Context) ([]KVMetadata, error) {
-	return append([]KVMetadata(nil), c.kvMetadata...), nil
+func (c *fakeVaultClient) ListIdentityGroups(context.Context) ([]IdentityGroup, error) {
+	return append([]IdentityGroup(nil), c.groups...), nil
+}
+
+func (c *fakeVaultClient) ListKVMetadata(_ context.Context, mount SecretEngineMount) (KVListing, error) {
+	listing := KVListing{Gaps: c.kvGaps}
+	for _, meta := range c.kvMetadata {
+		if canonicalVaultPath(meta.MountPath) == canonicalVaultPath(mount.MountPath) {
+			listing.Items = append(listing.Items, meta)
+		}
+	}
+	return listing, nil
 }
 
 func (c *fakeVaultClient) ListSecretEngineMounts(context.Context) ([]SecretEngineMount, error) {
 	return append([]SecretEngineMount(nil), c.engineMounts...), nil
+}
+
+func (c *fakeVaultClient) ListEngineRoleNames(_ context.Context, mount SecretEngineMount) ([]string, error) {
+	return append([]string(nil), c.engineRoles[mount.MountPath]...), nil
+}
+
+func (c *fakeVaultClient) ListNamespaces(context.Context) ([]string, error) {
+	return append([]string(nil), c.namespaces...), nil
+}
+
+func (c *fakeVaultClient) WithNamespace(namespace string) Client {
+	if child, ok := c.children[namespace]; ok {
+		return child
+	}
+	return &fakeVaultClient{}
 }
 
 func testTarget() TargetConfig {
@@ -92,9 +129,9 @@ func testCollector(t *testing.T, client Client) *Collector {
 	return collector
 }
 
-// TestCollectEmitsAllSevenFactFamilies proves Collector.Collect maps every
+// TestCollectEmitsAllEightFactFamilies proves Collector.Collect maps every
 // Vault metadata fact family through the redacted SDK envelope builders.
-func TestCollectEmitsAllSevenFactFamilies(t *testing.T) {
+func TestCollectEmitsAllEightFactFamilies(t *testing.T) {
 	t.Parallel()
 
 	client := &fakeVaultClient{
@@ -112,6 +149,7 @@ func TestCollectEmitsAllSevenFactFamilies(t *testing.T) {
 		}},
 		entities:     []IdentityEntity{{EntityID: "ent-1", EntityName: "payments", AliasCount: 1}},
 		aliases:      []IdentityAlias{{AliasID: "alias-1", EntityID: "ent-1", MountPath: "kubernetes/", MountAccessor: "auth_k8s_a", AliasName: "payments"}},
+		groups:       []IdentityGroup{{GroupID: "grp-1", GroupName: "payments-team", GroupType: "internal", MemberEntityIDs: []string{"ent-1"}}},
 		kvMetadata:   []KVMetadata{{MountPath: "secret/", Path: "payments/db", CurrentVersion: 3, MaxVersions: 10, CustomMetadataKeys: []string{"owner"}}},
 		engineMounts: []SecretEngineMount{{MountPath: "secret/", MountAccessor: "kv_a", MountType: "kv-v2", KVVersion: "2"}},
 	}
@@ -136,6 +174,7 @@ func TestCollectEmitsAllSevenFactFamilies(t *testing.T) {
 		document.KindACLPolicy,
 		document.KindIdentityEntity,
 		document.KindIdentityAlias,
+		document.KindIdentityGroup,
 		document.KindKVMetadata,
 		document.KindSecretEngineMount,
 	} {
@@ -145,9 +184,10 @@ func TestCollectEmitsAllSevenFactFamilies(t *testing.T) {
 	}
 }
 
-// TestCollectNeverEmitsRawSecretMaterial proves the redaction boundary end to
-// end: no raw Vault value reaches any emitted payload.
-func TestCollectNeverEmitsRawSecretMaterial(t *testing.T) {
+// TestCollectKeepsFingerprintsOpaque proves the fingerprint boundary end to
+// end: structural names may appear in plaintext fields, but never inside a
+// fingerprint or join-key field.
+func TestCollectKeepsFingerprintsOpaque(t *testing.T) {
 	t.Parallel()
 
 	sentinels := []string{
@@ -183,11 +223,9 @@ func TestCollectNeverEmitsRawSecretMaterial(t *testing.T) {
 		t.Fatal("Collect() emitted no facts; cannot assert redaction")
 	}
 	for _, fact := range facts {
-		for key, val := range fact.Payload {
-			for _, sentinel := range sentinels {
-				if envelopePayloadContains(val, sentinel) {
-					t.Fatalf("fact %q payload[%q] leaks raw Vault material %q", fact.Kind, key, sentinel)
-				}
+		for _, sentinel := range sentinels {
+			if key, leaked := fingerprintFieldContains(fact.Payload, sentinel); leaked {
+				t.Fatalf("fact %q fingerprint field %q carries raw Vault material %q", fact.Kind, key, sentinel)
 			}
 		}
 	}
@@ -245,7 +283,7 @@ func TestClientSurfaceIsMetadataOnly(t *testing.T) {
 type aclFailClient struct{ *fakeVaultClient }
 
 func (c aclFailClient) ListACLPolicies(context.Context) ([]ACLPolicy, error) {
-	return nil, errors.New("permission denied reading /sys/policies/acl at https://vault.example.com")
+	return nil, fmt.Errorf("reading /sys/policies/acl at https://vault.example.com: %w", vaultAuthError{statusCode: 403})
 }
 
 func TestCollectIsResilientToOneFamilyFailure(t *testing.T) {

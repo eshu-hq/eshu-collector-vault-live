@@ -19,6 +19,9 @@ const (
 	// redactionPolicyVersion identifies the redaction contract for emitted
 	// fingerprints.
 	redactionPolicyVersion = "secrets_iam_posture_v1"
+	// policyMaxEmittedRules bounds the rules array of one vault_acl_policy
+	// fact; rule_count still reports every parsed rule.
+	policyMaxEmittedRules = 512
 )
 
 // EnvelopeContext carries source scope, generation, and claim fields for one
@@ -146,6 +149,14 @@ func (ctx EnvelopeContext) policyJoinKeys(policyNames []string) []string {
 	return output
 }
 
+func (ctx EnvelopeContext) groupJoinKey(groupID string) (string, error) {
+	groupID = strings.TrimSpace(groupID)
+	if groupID == "" {
+		return "", fmt.Errorf("vault identity group join requires group_id")
+	}
+	return ctx.fingerprintParts("group_join", ctx.VaultClusterID, ctx.Namespace, groupID), nil
+}
+
 func (ctx EnvelopeContext) entityJoinKey(entityID string) (string, error) {
 	entityID = strings.TrimSpace(entityID)
 	if entityID == "" {
@@ -175,19 +186,56 @@ func (ctx EnvelopeContext) boundServiceAccountJoinKeys(kubernetesClusterID strin
 	return normalizeKeyList(joinKeys)
 }
 
+// policyRulePayloads maps parsed ACL rules to payload entries, keeping at
+// most policyMaxEmittedRules (rule_count still reports the full count). Each
+// entry carries the plaintext path pattern next to its fingerprint, the
+// capabilities, whether denied_parameters is set, and the allowed parameter
+// NAMES; parameter values never reach a payload.
 func (ctx EnvelopeContext) policyRulePayloads(rules []ACLRule) []map[string]any {
 	if len(rules) == 0 {
 		return []map[string]any{}
 	}
+	if len(rules) > policyMaxEmittedRules {
+		rules = rules[:policyMaxEmittedRules]
+	}
 	output := make([]map[string]any, 0, len(rules))
 	for _, rule := range rules {
-		output = append(output, map[string]any{
-			"path_fingerprint": ctx.fingerprintPath(rule.Path),
-			"path_depth":       vaultPathDepth(rule.Path),
-			"capabilities":     normalizeActionList(rule.Capabilities),
-		})
+		entry := map[string]any{
+			"path_fingerprint":          ctx.fingerprintPath(rule.Path),
+			"path_depth":                vaultPathDepth(rule.Path),
+			"capabilities":              normalizeActionList(rule.Capabilities),
+			"denied_parameters_present": rule.DeniedParametersPresent,
+		}
+		if path := strings.TrimSpace(rule.Path); path != "" {
+			entry["path"] = path
+		}
+		if keys := normalizeKeyList(rule.AllowedParameterKeys); len(keys) > 0 {
+			entry["allowed_parameters_keys"] = keys
+		}
+		output = append(output, entry)
 	}
 	return output
+}
+
+// setString sets payload[key] to the trimmed value when it is non-blank, so
+// optional plaintext fields are omitted rather than emitted empty.
+func setString(payload map[string]any, key, value string) {
+	if trimmed := strings.TrimSpace(value); trimmed != "" {
+		payload[key] = trimmed
+	}
+}
+
+// setStrings sets payload[key] to the normalized list when it is non-empty.
+func setStrings(payload map[string]any, key string, values []string) {
+	if normalized := normalizeKeyList(values); len(normalized) > 0 {
+		payload[key] = normalized
+	}
+}
+
+// setNamespace records the plaintext Vault namespace path; the root
+// namespace is the empty string.
+func (ctx EnvelopeContext) setNamespace(payload map[string]any) {
+	payload["namespace"] = strings.Trim(strings.TrimSpace(ctx.Namespace), "/")
 }
 
 func vaultFact(
@@ -221,252 +269,6 @@ func vaultFact(
 			RecordID:     stableKey,
 		},
 	}
-}
-
-// NewAuthMountFact builds a vault_auth_mount source fact from metadata.
-func NewAuthMountFact(ctx EnvelopeContext, m AuthMount, sourceURI string) (sdk.Fact, error) {
-	if err := validateEnvelopeContext(ctx); err != nil {
-		return sdk.Fact{}, err
-	}
-	mountKey, err := ctx.mountJoinKey(m.Path)
-	if err != nil {
-		return sdk.Fact{}, err
-	}
-	authMethod := strings.TrimSpace(m.Method)
-	if authMethod == "" {
-		return sdk.Fact{}, fmt.Errorf("vault auth mount observation requires auth_method")
-	}
-	stableKey := StableID(document.KindAuthMount, map[string]any{
-		"mount_join_key":   mountKey,
-		"vault_cluster_id": strings.TrimSpace(ctx.VaultClusterID),
-	})
-	payload := vaultBasePayload(ctx)
-	payload["auth_method"] = authMethod
-	payload["mount_join_key"] = mountKey
-	payload["mount_path_fingerprint"] = ctx.fingerprintMountPath(m.Path)
-	payload["mount_path_depth"] = vaultPathDepth(m.Path)
-	payload["mount_accessor_fingerprint"] = ctx.fingerprintValue("mount_accessor", m.Accessor)
-	payload["local"] = m.Local
-	payload["default_lease_ttl_seconds"] = m.DefaultLeaseTTLSeconds
-	payload["max_lease_ttl_seconds"] = m.MaxLeaseTTLSeconds
-	return vaultFact(ctx, document.KindAuthMount, stableKey, sourceURI, payload), nil
-}
-
-// NewAuthRoleFact builds a vault_auth_role source fact from metadata.
-func NewAuthRoleFact(ctx EnvelopeContext, r AuthRole, sourceURI string) (sdk.Fact, error) {
-	if err := validateEnvelopeContext(ctx); err != nil {
-		return sdk.Fact{}, err
-	}
-	authMethod := strings.TrimSpace(r.Method)
-	if authMethod == "" {
-		return sdk.Fact{}, fmt.Errorf("vault auth role observation requires auth_method")
-	}
-	roleKey, err := ctx.roleJoinKey(r.MountPath, r.RoleName)
-	if err != nil {
-		return sdk.Fact{}, err
-	}
-	mountKey, err := ctx.mountJoinKey(r.MountPath)
-	if err != nil {
-		return sdk.Fact{}, err
-	}
-	policyKeys := ctx.policyJoinKeys(r.TokenPolicyNames)
-	joinKeys := ctx.boundServiceAccountJoinKeys(
-		r.KubernetesClusterID,
-		r.BoundServiceAccountNamespaces,
-		r.BoundServiceAccountNames,
-	)
-	selectorWildcard := hasWildcard(r.BoundServiceAccountNames) ||
-		hasWildcard(r.BoundServiceAccountNamespaces)
-	stableKey := StableID(document.KindAuthRole, map[string]any{
-		"role_join_key":    roleKey,
-		"vault_cluster_id": strings.TrimSpace(ctx.VaultClusterID),
-	})
-	payload := vaultBasePayload(ctx)
-	payload["auth_method"] = authMethod
-	payload["mount_join_key"] = mountKey
-	payload["role_join_key"] = roleKey
-	payload["role_name_fingerprint"] = ctx.fingerprintValue("auth_role", r.RoleName)
-	payload["bound_service_account_name_count"] = len(normalizeKeyList(r.BoundServiceAccountNames))
-	payload["bound_service_account_namespace_count"] = len(normalizeKeyList(r.BoundServiceAccountNamespaces))
-	payload["bound_service_account_name_fingerprints"] = ctx.fingerprintValues("service_account", r.BoundServiceAccountNames)
-	payload["bound_service_account_namespace_fingerprints"] = ctx.fingerprintValues("namespace", r.BoundServiceAccountNamespaces)
-	if len(joinKeys) > 0 {
-		payload["bound_service_account_join_keys"] = joinKeys
-	}
-	payload["bound_service_account_selector_wildcard"] = selectorWildcard
-	payload["token_policy_count"] = len(policyKeys)
-	payload["token_policy_join_keys"] = policyKeys
-	payload["token_policy_name_fingerprints"] = ctx.fingerprintValues("policy_name", r.TokenPolicyNames)
-	payload["token_ttl_seconds"] = r.TokenTTLSeconds
-	return vaultFact(ctx, document.KindAuthRole, stableKey, sourceURI, payload), nil
-}
-
-// NewACLPolicyFact builds a vault_acl_policy source fact from metadata.
-func NewACLPolicyFact(ctx EnvelopeContext, p ACLPolicy, sourceURI string) (sdk.Fact, error) {
-	if err := validateEnvelopeContext(ctx); err != nil {
-		return sdk.Fact{}, err
-	}
-	policyKey, err := ctx.policyJoinKey(p.PolicyName)
-	if err != nil {
-		return sdk.Fact{}, err
-	}
-	stableKey := StableID(document.KindACLPolicy, map[string]any{
-		"policy_join_key":  policyKey,
-		"vault_cluster_id": strings.TrimSpace(ctx.VaultClusterID),
-	})
-	payload := vaultBasePayload(ctx)
-	payload["policy_join_key"] = policyKey
-	payload["policy_name_fingerprint"] = ctx.fingerprintValue("policy_name", p.PolicyName)
-	payload["policy_hash_fingerprint"] = ctx.fingerprintValue("policy_hash", p.PolicyHash)
-	payload["rules"] = ctx.policyRulePayloads(p.Rules)
-	payload["rule_count"] = len(p.Rules)
-	return vaultFact(ctx, document.KindACLPolicy, stableKey, sourceURI, payload), nil
-}
-
-// NewIdentityEntityFact builds a vault_identity_entity source fact.
-func NewIdentityEntityFact(ctx EnvelopeContext, e IdentityEntity, sourceURI string) (sdk.Fact, error) {
-	if err := validateEnvelopeContext(ctx); err != nil {
-		return sdk.Fact{}, err
-	}
-	entityKey, err := ctx.entityJoinKey(e.EntityID)
-	if err != nil {
-		return sdk.Fact{}, err
-	}
-	stableKey := StableID(document.KindIdentityEntity, map[string]any{
-		"entity_join_key":  entityKey,
-		"vault_cluster_id": strings.TrimSpace(ctx.VaultClusterID),
-	})
-	payload := vaultBasePayload(ctx)
-	payload["entity_join_key"] = entityKey
-	payload["entity_id_fingerprint"] = ctx.fingerprintValue("entity_id", e.EntityID)
-	payload["entity_name_fingerprint"] = ctx.fingerprintValue("entity_name", e.EntityName)
-	payload["alias_count"] = e.AliasCount
-	payload["group_count"] = e.GroupCount
-	payload["disabled"] = e.Disabled
-	return vaultFact(ctx, document.KindIdentityEntity, stableKey, sourceURI, payload), nil
-}
-
-// NewIdentityAliasFact builds a vault_identity_alias source fact.
-func NewIdentityAliasFact(ctx EnvelopeContext, a IdentityAlias, sourceURI string) (sdk.Fact, error) {
-	if err := validateEnvelopeContext(ctx); err != nil {
-		return sdk.Fact{}, err
-	}
-	aliasID := strings.TrimSpace(a.AliasID)
-	if aliasID == "" {
-		return sdk.Fact{}, fmt.Errorf("vault identity alias observation requires alias_id")
-	}
-	mountKey, err := ctx.mountJoinKey(a.MountPath)
-	if err != nil {
-		return sdk.Fact{}, err
-	}
-	entityKey, err := ctx.entityJoinKey(a.EntityID)
-	if err != nil {
-		return sdk.Fact{}, err
-	}
-	stableKey := StableID(document.KindIdentityAlias, map[string]any{
-		"alias_id":         ctx.fingerprintValue("alias_id", aliasID),
-		"vault_cluster_id": strings.TrimSpace(ctx.VaultClusterID),
-	})
-	payload := vaultBasePayload(ctx)
-	payload["alias_id_fingerprint"] = ctx.fingerprintValue("alias_id", aliasID)
-	payload["alias_name_fingerprint"] = ctx.fingerprintValue("alias_name", a.AliasName)
-	payload["entity_join_key"] = entityKey
-	payload["mount_join_key"] = mountKey
-	payload["mount_accessor_fingerprint"] = ctx.fingerprintValue("mount_accessor", a.MountAccessor)
-	return vaultFact(ctx, document.KindIdentityAlias, stableKey, sourceURI, payload), nil
-}
-
-// NewKVMetadataFact builds a vault_kv_metadata source fact from KV v2 metadata.
-func NewKVMetadataFact(ctx EnvelopeContext, m KVMetadata, sourceURI string) (sdk.Fact, error) {
-	if err := validateEnvelopeContext(ctx); err != nil {
-		return sdk.Fact{}, err
-	}
-	mountKey, err := ctx.mountJoinKey(m.MountPath)
-	if err != nil {
-		return sdk.Fact{}, err
-	}
-	pathFingerprint := ctx.fingerprintPath(m.Path)
-	if pathFingerprint == "" {
-		return sdk.Fact{}, fmt.Errorf("vault kv metadata observation requires path")
-	}
-	stableKey := StableID(document.KindKVMetadata, map[string]any{
-		"kv_path_fingerprint": pathFingerprint,
-		"mount_join_key":      mountKey,
-		"vault_cluster_id":    strings.TrimSpace(ctx.VaultClusterID),
-	})
-	payload := vaultBasePayload(ctx)
-	payload["mount_join_key"] = mountKey
-	payload["mount_path_fingerprint"] = ctx.fingerprintMountPath(m.MountPath)
-	payload["kv_path_fingerprint"] = pathFingerprint
-	payload["path_depth"] = vaultPathDepth(m.Path)
-	payload["current_version"] = m.CurrentVersion
-	payload["oldest_version"] = m.OldestVersion
-	payload["max_versions"] = m.MaxVersions
-	payload["cas_required"] = m.CASRequired
-	payload["delete_version_after_seconds"] = m.DeleteVersionAfterSecs
-	payload["custom_metadata_key_count"] = len(normalizeKeyList(m.CustomMetadataKeys))
-	payload["custom_metadata_key_fingerprints"] = ctx.fingerprintValues("custom_metadata_key", m.CustomMetadataKeys)
-	return vaultFact(ctx, document.KindKVMetadata, stableKey, sourceURI, payload), nil
-}
-
-// NewSecretEngineMountFact builds a vault_secret_engine_mount source fact.
-func NewSecretEngineMountFact(ctx EnvelopeContext, m SecretEngineMount, sourceURI string) (sdk.Fact, error) {
-	if err := validateEnvelopeContext(ctx); err != nil {
-		return sdk.Fact{}, err
-	}
-	mountKey, err := ctx.mountJoinKey(m.MountPath)
-	if err != nil {
-		return sdk.Fact{}, err
-	}
-	mountType := strings.TrimSpace(m.MountType)
-	if mountType == "" {
-		return sdk.Fact{}, fmt.Errorf("vault secret engine mount observation requires mount_type")
-	}
-	stableKey := StableID(document.KindSecretEngineMount, map[string]any{
-		"mount_join_key":   mountKey,
-		"vault_cluster_id": strings.TrimSpace(ctx.VaultClusterID),
-	})
-	payload := vaultBasePayload(ctx)
-	payload["mount_join_key"] = mountKey
-	payload["mount_path_fingerprint"] = ctx.fingerprintMountPath(m.MountPath)
-	payload["mount_path_depth"] = vaultPathDepth(m.MountPath)
-	payload["mount_accessor_fingerprint"] = ctx.fingerprintValue("mount_accessor", m.MountAccessor)
-	payload["mount_type"] = mountType
-	payload["kv_version"] = strings.TrimSpace(m.KVVersion)
-	payload["local"] = m.Local
-	payload["default_lease_ttl_seconds"] = m.DefaultLeaseTTLSeconds
-	payload["max_lease_ttl_seconds"] = m.MaxLeaseTTLSeconds
-	return vaultFact(ctx, document.KindSecretEngineMount, stableKey, sourceURI, payload), nil
-}
-
-// NewCoverageWarningFact builds a secrets_iam_coverage_warning fact for
-// partial source reads. The raw Vault error never reaches the payload: only
-// the bounded family and error-class labels are recorded.
-func NewCoverageWarningFact(ctx EnvelopeContext, resourceScope string, sourceURI string) (sdk.Fact, error) {
-	if err := validateEnvelopeContext(ctx); err != nil {
-		return sdk.Fact{}, err
-	}
-	resourceScope = strings.TrimSpace(resourceScope)
-	if resourceScope == "" {
-		return sdk.Fact{}, fmt.Errorf("vault coverage warning requires resource_scope")
-	}
-	stableKey := StableID(document.KindCoverageWarning, map[string]any{
-		"generation":       strings.TrimSpace(ctx.GenerationID),
-		"resource_scope":   resourceScope,
-		"source_state":     "partial",
-		"vault_cluster_id": strings.TrimSpace(ctx.VaultClusterID),
-		"warning_kind":     "partial_family",
-	})
-	payload := vaultBasePayload(ctx)
-	payload["warning_kind"] = "partial_family"
-	payload["source_state"] = "partial"
-	payload["resource_scope"] = resourceScope
-	payload["error_class"] = "list_failed"
-	payload["message_present"] = false
-	payload["message_fingerprint"] = ctx.fingerprintValue("warning_message", "")
-	payload["attribute_count"] = 0
-	payload["attribute_key_fingerprints"] = ctx.fingerprintValues("attribute_key", nil)
-	return vaultFact(ctx, document.KindCoverageWarning, stableKey, sourceURI, payload), nil
 }
 
 func firstNonBlank(values ...string) string {

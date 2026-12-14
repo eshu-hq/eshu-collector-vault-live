@@ -77,6 +77,7 @@ func TestSourceErrorClassMatrix(t *testing.T) {
 		{"timeout retries", sdktransport.HTTPError{StatusCode: 408}, errorClassRetryable},
 		{"server retries", sdktransport.HTTPError{StatusCode: 503}, errorClassRetryable},
 		{"plain error retries", errors.New("dial"), errorClassRetryable},
+		{"auth denied", fmt.Errorf("probe: %w", vaultAuthError{statusCode: 403}), errorClassAuthDenied},
 	} {
 		if got := sourceErrorClass(tc.err); got != tc.want {
 			t.Errorf("%s: class = %q, want %q", tc.name, got, tc.want)
@@ -115,6 +116,18 @@ func TestFailureClassifiers(t *testing.T) {
 	}
 	if got := retryAfterSeconds(sdktransport.HTTPError{RetryAfter: time.Second}); got != 1 {
 		t.Fatalf("one-second backoff = %d", got)
+	}
+}
+
+func TestFailureResultAuthDeniedIsTerminal(t *testing.T) {
+	t.Parallel()
+	res := Handler{}.failureResult(failureClaim(), time.Now(), TargetConfig{}, vaultAuthError{statusCode: 401})
+	if res.State != sdk.ResultTerminal || res.Statuses[0].FailureClass != errorClassAuthDenied ||
+		res.Statuses[0].RetryAfterSeconds != 0 {
+		t.Fatalf("result = %+v", res)
+	}
+	if !classifiedSourceFailure(vaultAuthError{statusCode: 403}).(sourceFailure).TerminalFailure() {
+		t.Fatal("auth denied must be terminal")
 	}
 }
 

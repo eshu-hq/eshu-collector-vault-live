@@ -40,6 +40,11 @@ Failure-flow diagram:
   It holds no Postgres, graph, queue, lease, or workflow handle,
   and it never imports the Eshu core module.
 - It never reads a KV secret value; `/data/` reads are refused.
-- It never emits a raw Vault name or path; fingerprints replace them.
+- It never reads a credential: AppRole `role-id` and `secret-id`,
+  dynamic `creds`, key `export`, tokens, and leases are refused.
+- It never emits a secret value, parameter or claim value, or an
+  email-shaped identity name. Structural names (mount paths, role
+  and policy names, ACL path patterns, KV paths) are emitted next to
+  their keyed fingerprints.
 - It never accepts a token from config or logs one.
 - It never changes Vault; every API call is a read or list.

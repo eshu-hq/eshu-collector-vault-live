@@ -146,11 +146,11 @@ func TestManifestReleaseProvenance(t *testing.T) {
 	}
 }
 
-// TestManifestDeclaresTheEightVaultKinds keeps the manifest, the document
+// TestManifestDeclaresTheNineVaultKinds keeps the manifest, the document
 // vocabulary, and the published payload schemas in step: every kind is
 // declared once at schema 1.0.0 with reported confidence and a
 // payloadSchemaRef that resolves in the pinned fixture pack.
-func TestManifestDeclaresTheEightVaultKinds(t *testing.T) {
+func TestManifestDeclaresTheNineVaultKinds(t *testing.T) {
 	t.Parallel()
 
 	manifest := loadManifest(t)

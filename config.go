@@ -179,15 +179,30 @@ func parseVaultTarget(index int, mapped map[string]any, getenv func(string) stri
 	if err != nil {
 		return TargetConfig{}, fmt.Errorf("config: targets[%d]: %w", index, err)
 	}
+	k8sClusterID, err := configString(mapped, "kubernetes_cluster_id")
+	if err != nil {
+		return TargetConfig{}, fmt.Errorf("config: targets[%d]: %w", index, err)
+	}
+	k8sClusterIDs, err := configStringMap(mapped, "kubernetes_cluster_ids")
+	if err != nil {
+		return TargetConfig{}, fmt.Errorf("config: targets[%d]: %w", index, err)
+	}
+	discover, err := configBool(mapped, "discover_namespaces")
+	if err != nil {
+		return TargetConfig{}, fmt.Errorf("config: targets[%d]: %w", index, err)
+	}
 	return TargetConfig{
-		VaultClusterID: clusterID,
-		Namespace:      strings.TrimSpace(namespace),
-		DisplayName:    strings.TrimSpace(displayName),
-		Environment:    strings.TrimSpace(environment),
-		SourceURI:      strings.TrimSpace(sourceURI),
-		ScopeID:        scopeID,
-		Address:        strings.TrimSpace(address),
-		Token:          token,
+		KubernetesClusterID:  strings.TrimSpace(k8sClusterID),
+		KubernetesClusterIDs: k8sClusterIDs,
+		DiscoverNamespaces:   discover,
+		VaultClusterID:       clusterID,
+		Namespace:            strings.TrimSpace(namespace),
+		DisplayName:          strings.TrimSpace(displayName),
+		Environment:          strings.TrimSpace(environment),
+		SourceURI:            strings.TrimSpace(sourceURI),
+		ScopeID:              scopeID,
+		Address:              strings.TrimSpace(address),
+		Token:                token,
 	}, nil
 }
 
@@ -202,4 +217,42 @@ func configString(raw map[string]any, key string) (string, error) {
 	default:
 		return "", fmt.Errorf("%s must be a string", key)
 	}
+}
+
+func configBool(raw map[string]any, key string) (bool, error) {
+	value, ok := raw[key]
+	if !ok || value == nil {
+		return false, nil
+	}
+	typed, ok := value.(bool)
+	if !ok {
+		return false, fmt.Errorf("%s must be a boolean", key)
+	}
+	return typed, nil
+}
+
+// configStringMap decodes an object of non-blank string values keyed by
+// canonical Vault mount path. Errors name the key, never a value.
+func configStringMap(raw map[string]any, key string) (map[string]string, error) {
+	value, ok := raw[key]
+	if !ok || value == nil {
+		return nil, nil
+	}
+	object, ok := value.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("%s must be an object of strings", key)
+	}
+	out := make(map[string]string, len(object))
+	for mountPath, entry := range object {
+		text, ok := entry.(string)
+		canonical := canonicalVaultPath(mountPath)
+		if !ok || strings.TrimSpace(text) == "" || canonical == "" {
+			return nil, fmt.Errorf("%s entries must map a mount path to a non-blank string", key)
+		}
+		if _, dup := out[canonical]; dup {
+			return nil, fmt.Errorf("%s holds duplicate mount paths", key)
+		}
+		out[canonical] = strings.TrimSpace(text)
+	}
+	return out, nil
 }

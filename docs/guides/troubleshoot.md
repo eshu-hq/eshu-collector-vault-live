@@ -11,8 +11,19 @@ in another tab.
   target. Claims for any other collector kind or source system
   are rejected too.
 - Coverage warnings in the facts? One metadata family couldn't be
-  read. The rest still emitted; check that the token can list and
-  read the family named by the warning.
+  read fully. The rest still emitted; `error_class` says why (see
+  [Facts](../reference/facts.md#coverage-warnings)). For
+  `permission_denied`, check that the token can list and read the
+  family named by `resource_scope`.
+- `auth_denied` failures? The token is invalid, or it can't read
+  `sys/auth` in the target namespace. Fix the token or its policy;
+  the claim won't retry on its own.
+- Retryable failures? Vault throttled (429) or errored (5xx), or the
+  connection failed. The host retries after `Retry-After` or the
+  60-second default.
+- Roles with no `bound_service_account_join_keys`? Set
+  `kubernetes_cluster_id` (or `kubernetes_cluster_ids` per mount) on
+  the target. Wildcard selectors never produce join keys.
 - Non-zero exit with no claim served? That's transport, not
   collection: oversize request, expired deadline, malformed JSON,
   foreign claim kind, or a usage error.

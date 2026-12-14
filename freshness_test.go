@@ -86,8 +86,8 @@ func fullFakeVaultClient() *fakeVaultClient {
 // different failed families.
 type kvFailClient struct{ *fakeVaultClient }
 
-func (c kvFailClient) ListKVMetadata(context.Context) ([]KVMetadata, error) {
-	return nil, errors.New("permission denied listing kv metadata")
+func (c kvFailClient) ListKVMetadata(context.Context, SecretEngineMount) (KVListing, error) {
+	return KVListing{}, errors.New("permission denied listing kv metadata")
 }
 
 func TestHandleFreshnessHintStableAcrossTimeAndGeneration(t *testing.T) {

@@ -17,6 +17,9 @@ error message.
 | `targets[].display_name` | No | Empty | Operator-facing target label |
 | `targets[].environment` | No | Empty | Operator-declared environment label |
 | `targets[].source_uri` | No | Sanitized target address | Credential-free source address recorded on facts |
+| `targets[].kubernetes_cluster_id` | No | Empty | Eshu Kubernetes cluster id the target's Kubernetes auth mounts verify against; anchors ServiceAccount join keys |
+| `targets[].kubernetes_cluster_ids` | No | Empty | Per-mount override: object mapping a Kubernetes auth mount path to its cluster id |
+| `targets[].discover_namespaces` | No | `false` | List child namespaces (`sys/namespaces`) and collect inside each one |
 | `ESHU_VAULT_LIVE_REDACTION_KEY` (env) | Yes | None | Key material for name and path fingerprints |
 
 A few rules that surprise people. Two targets with the same
@@ -36,13 +39,21 @@ logs, or metric labels. The redaction key resolves from
 
 In code, the client reads only these Vault API families:
 `sys/auth`, `sys/mounts`, `sys/policies/acl` (list and read),
-`auth/<mount>/role` listings, `identity/entity/id`,
-`identity/entity-alias/id`, and KV metadata paths. Grant the token
-only the read and list access those metadata paths need, and stop
-there. This repo ships no Vault policy file, so don't copy a
+`auth/<mount>/role` (list and read, for `kubernetes`, `aws`, `gcp`,
+`approle`, `jwt`, and `oidc` mounts), `identity/entity/id`,
+`identity/entity-alias/id`, `identity/group/id`, KV metadata paths,
+`<pki mount>/roles`, `<transit mount>/keys`, and
+`<database mount>/roles` (list only), plus `sys/namespaces` (list)
+when `discover_namespaces` is on. `sys/auth` and `sys/mounts` are
+read once per namespace per claim. Grant the token only the read and
+list access those metadata paths need, and stop there. A 403 on any
+of them except the target namespace's `sys/auth` becomes a coverage
+warning rather than a failed claim. This repo ships no Vault policy file, so don't copy a
 policy from another repo without checking it against that list.
-KV `/data/` reads are refused in the client, so the token needs no
-access to secret values at all.
+KV `/data/` reads, AppRole `role-id` and `secret-id`, dynamic
+`creds`, Transit `export`, and token, cubbyhole, wrapping, and lease
+paths are refused in the client, so the token needs no access to
+secret values or credentials at all.
 
 ## Claim budget
 

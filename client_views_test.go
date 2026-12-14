@@ -24,7 +24,7 @@ func TestListAuthRoles(t *testing.T) {
 	a, done := testAdapter(t, stub, "")
 	defer done()
 
-	roles, err := a.ListAuthRoles(context.Background())
+	roles, err := a.ListAuthRoles(context.Background(), AuthMount{Path: "kubernetes/", Method: "kubernetes"})
 	if err != nil || len(roles) != 1 {
 		t.Fatalf("roles: %v %v", roles, err)
 	}
@@ -40,16 +40,23 @@ func TestListAuthRoles(t *testing.T) {
 	}
 }
 
-func TestListAuthRolesSkipsNonKubernetes(t *testing.T) {
+func TestListAuthRolesSkipsUnsupportedMethods(t *testing.T) {
 	t.Parallel()
 	stub := newVaultStub(t)
-	stub.routes["/v1/sys/auth"] = `{"data":{
-		"userpass/": {"type":"userpass","accessor":"a2","local":true,"config":{},"options":{}}}}`
+	stub.routes["/v1/auth/userpass/role"] = `{"data":{"keys":["never-read"]}}`
 	a, done := testAdapter(t, stub, "")
 	defer done()
-	roles, err := a.ListAuthRoles(context.Background())
-	if err != nil || len(roles) != 0 {
-		t.Fatalf("roles: %v %v", roles, err)
+	for _, mount := range []AuthMount{
+		{Path: "userpass/", Method: "userpass"},
+		{Path: "/", Method: "kubernetes"},
+	} {
+		roles, err := a.ListAuthRoles(context.Background(), mount)
+		if err != nil || len(roles) != 0 {
+			t.Fatalf("%+v roles: %v %v", mount, roles, err)
+		}
+	}
+	if len(stub.lastList) != 0 {
+		t.Fatalf("unsupported mounts issued requests: %v", stub.lastList)
 	}
 }
 
@@ -136,8 +143,13 @@ func TestListViewsPropagateErrors(t *testing.T) {
 	if _, err := a.ListACLPolicies(ctx); err == nil {
 		t.Error("policies: expected error")
 	}
-	if _, err := a.ListAuthRoles(ctx); err == nil {
+	stub.codes["/v1/auth/kubernetes/role"] = 500
+	if _, err := a.ListAuthRoles(ctx, AuthMount{Path: "kubernetes/", Method: "kubernetes"}); err == nil {
 		t.Error("roles: expected error")
+	}
+	stub.codes["/v1/identity/group/id"] = 500
+	if _, err := a.ListIdentityGroups(ctx); err == nil {
+		t.Error("groups: expected error")
 	}
 	if _, err := a.ListIdentityEntities(ctx); err == nil {
 		t.Error("entities: expected error")
@@ -145,7 +157,8 @@ func TestListViewsPropagateErrors(t *testing.T) {
 	if _, err := a.ListIdentityAliases(ctx); err == nil {
 		t.Error("aliases: expected error")
 	}
-	if _, err := a.ListKVMetadata(ctx); err == nil {
+	stub.codes["/v1/secret/metadata"] = 500
+	if _, err := a.ListKVMetadata(ctx, SecretEngineMount{MountPath: "secret/", MountType: "kv", KVVersion: "2"}); err == nil {
 		t.Error("kv metadata: expected error")
 	}
 }
@@ -163,10 +176,15 @@ func TestListNestedReadsPropagateErrors(t *testing.T) {
 	stub.codes["/v1/identity/entity/id/e1"] = 500
 	stub.routes["/v1/identity/entity-alias/id"] = `{"data":{"keys":["a1"]}}`
 	stub.codes["/v1/identity/entity-alias/id/a1"] = 500
+	stub.routes["/v1/identity/group/id"] = `{"data":{"keys":["g1"]}}`
+	stub.codes["/v1/identity/group/id/g1"] = 500
 	a, done := testAdapter(t, stub, "")
 	defer done()
 
-	if _, err := a.ListAuthRoles(ctx); err == nil {
+	if _, err := a.ListIdentityGroups(ctx); err == nil {
+		t.Error("group read: expected error")
+	}
+	if _, err := a.ListAuthRoles(ctx, AuthMount{Path: "kubernetes/", Method: "kubernetes"}); err == nil {
 		t.Error("role read: expected error")
 	}
 	if _, err := a.ListIdentityEntities(ctx); err == nil {

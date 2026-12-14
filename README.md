@@ -24,8 +24,9 @@ Eshu core.
 ## When to use it
 
 Use it when Eshu needs evidence about how a Vault cluster is set
-up: its auth mounts and roles, ACL policies, identity entities and
-aliases, secrets engine mounts, and which KV paths exist.
+up: its auth mounts and roles, parsed ACL policy rules, identity
+entities, aliases, and groups, secrets engine mounts and their
+role names, and which KV paths exist.
 
 ## When not to use it
 

@@ -11,89 +11,114 @@ import (
 )
 
 const (
-	kvV2Type        = "kv"
+	kvV2Type = "kv"
+	// kvMaxRecursion and kvMaxPathsScan bound one mount's metadata walk.
 	kvMaxRecursion  = 32
 	kvMaxPathsScan  = 50000
 	customMetaLimit = 256
 )
 
-// ListKVMetadata returns KV v2 metadata-path descriptions for every kv-v2
-// secret engine, sourced from the metadata endpoint only. It never reads a KV
-// data value (doRequest also rejects any /data/ path defensively).
-func (a *httpAdapter) ListKVMetadata(ctx context.Context) ([]KVMetadata, error) {
-	mounts, err := a.ListSecretEngineMounts(ctx)
-	if err != nil {
-		return nil, err
+// ListKVMetadata walks the metadata tree of one KV v2 mount (from the
+// caller's single sys/mounts read) and returns its metadata entries plus the
+// coverage-gap classes the walk hit. It never reads a KV data value (do also
+// rejects any /data/ path defensively). Non-kv-v2 mounts return an empty
+// listing.
+//
+// A denied or oversized subtree degrades to a gap and the walk continues; a
+// retryable failure (429, 5xx, transport) aborts the walk with the error.
+func (a *httpAdapter) ListKVMetadata(ctx context.Context, mount SecretEngineMount) (KVListing, error) {
+	if !isKVV2(mount) {
+		return KVListing{}, nil
 	}
-	var out []KVMetadata
-	scanned := 0
-	for _, mount := range mounts {
-		if !isKVV2(mount) {
-			continue
-		}
-		mountPath := mount.MountPath
-		metaRoot := strings.TrimRight(mountPath, "/") + "/metadata"
-		if err := a.walkKVMetadata(ctx, mountPath, metaRoot, "", 0, &scanned, &out); err != nil {
-			return nil, err
-		}
+	walk := kvWalk{
+		adapter:   a,
+		mountPath: mount.MountPath,
+		metaRoot:  strings.TrimRight(mount.MountPath, "/") + "/metadata",
+		maxDepth:  positiveOr(a.kvMaxDepth, kvMaxRecursion),
+		maxPaths:  positiveOr(a.kvMaxPaths, kvMaxPathsScan),
+		gaps:      map[string]struct{}{},
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].MountPath != out[j].MountPath {
-			return out[i].MountPath < out[j].MountPath
-		}
-		return out[i].Path < out[j].Path
-	})
-	return out, nil
+	if err := walk.list(ctx, "", 0); err != nil {
+		return KVListing{}, err
+	}
+	sort.Slice(walk.out, func(i, j int) bool { return walk.out[i].Path < walk.out[j].Path })
+	listing := KVListing{Items: walk.out}
+	for gap := range walk.gaps {
+		listing.Gaps = append(listing.Gaps, gap)
+	}
+	sort.Strings(listing.Gaps)
+	return listing, nil
 }
 
 func isKVV2(mount SecretEngineMount) bool {
 	return strings.EqualFold(mount.MountType, kvV2Type) && mount.KVVersion == "2"
 }
 
-// walkKVMetadata recursively lists KV v2 metadata under prefix. Directory
-// keys end with "/"; leaf keys are read for their metadata. Recursion and
-// total scanned paths are bounded so a deep or adversarial tree cannot run
-// away.
-func (a *httpAdapter) walkKVMetadata(
-	ctx context.Context,
-	mountPath, metaRoot, prefix string,
-	depth int,
-	scanned *int,
-	out *[]KVMetadata,
-) error {
-	if depth >= kvMaxRecursion || *scanned >= kvMaxPathsScan {
-		return nil
+// kvWalk carries one mount's bounded metadata walk.
+type kvWalk struct {
+	adapter   *httpAdapter
+	mountPath string
+	metaRoot  string
+	maxDepth  int
+	maxPaths  int
+	scanned   int
+	out       []KVMetadata
+	gaps      map[string]struct{}
+}
+
+// absorb records a degradable walk error as a gap, or returns it when it is
+// fatal for the run.
+func (w *kvWalk) absorb(err error) error {
+	class, fatal := familyErrorClass(err)
+	if fatal {
+		return err
 	}
-	listPath := metaRoot
+	w.gaps[class] = struct{}{}
+	return nil
+}
+
+// list lists KV v2 metadata under prefix. Directory keys end with "/"; leaf
+// keys are read for their metadata. Recursion depth and scanned paths are
+// bounded, and hitting either bound records an explicit truncation gap.
+func (w *kvWalk) list(ctx context.Context, prefix string, depth int) error {
+	listPath := w.metaRoot
 	if prefix != "" {
 		// Escape the accumulated prefix the same way the read path is escaped,
 		// so a Vault-returned key name cannot inject query params or special
 		// characters into the LIST request. Traversal segments are rejected by
-		// doRequest's hasTraversalSegment guard.
-		listPath = metaRoot + "/" + pathEscapePath(strings.TrimRight(prefix, "/"))
+		// the request guard.
+		listPath = w.metaRoot + "/" + pathEscapePath(strings.TrimRight(prefix, "/"))
 	}
-	keys, err := a.listKeys(ctx, listPath)
+	keys, err := w.adapter.listKeys(ctx, listPath)
 	if err != nil {
-		return err
+		return w.absorb(err)
 	}
 	for _, key := range keys {
-		if *scanned >= kvMaxPathsScan {
+		if w.scanned >= w.maxPaths {
+			w.gaps[gapTruncatedPathLimit] = struct{}{}
 			return nil
 		}
-		*scanned++
+		w.scanned++
 		child := prefix + key
 		if strings.HasSuffix(key, "/") {
-			if err := a.walkKVMetadata(ctx, mountPath, metaRoot, child, depth+1, scanned, out); err != nil {
+			if depth+1 >= w.maxDepth {
+				w.gaps[gapTruncatedRecursionDepth] = struct{}{}
+				continue
+			}
+			if err := w.list(ctx, child, depth+1); err != nil {
 				return err
 			}
 			continue
 		}
-		meta, ok, err := a.readKVMetadata(ctx, mountPath, metaRoot, child)
+		meta, ok, err := w.adapter.readKVMetadata(ctx, w.mountPath, w.metaRoot, child)
 		if err != nil {
-			return err
+			if aerr := w.absorb(err); aerr != nil {
+				return aerr
+			}
+			continue
 		}
 		if ok {
-			*out = append(*out, meta)
+			w.out = append(w.out, meta)
 		}
 	}
 	return nil
@@ -154,4 +179,12 @@ func boundedMapKeys(m map[string]any) []string {
 		keys = keys[:customMetaLimit]
 	}
 	return keys
+}
+
+// positiveOr returns value when positive, else fallback.
+func positiveOr(value, fallback int) int {
+	if value > 0 {
+		return value
+	}
+	return fallback
 }
