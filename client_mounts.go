@@ -96,7 +96,9 @@ func (a *httpAdapter) ListEngineRoleNames(ctx context.Context, mount SecretEngin
 	if base == "" {
 		return nil, nil
 	}
-	return a.listKeys(ctx, base+"/"+suffix)
+	// The mount path comes from sys/mounts: escape it so a hostile name cannot
+	// inject a query or fragment that hides a credential endpoint.
+	return a.listKeys(ctx, pathEscapePath(base)+"/"+suffix)
 }
 
 // ListACLPolicies returns ACL policy metadata. The raw policy body is hashed

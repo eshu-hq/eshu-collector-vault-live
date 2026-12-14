@@ -209,7 +209,7 @@ func TestCollectHTTPRedactionCanaries(t *testing.T) {
 	}
 	for _, requested := range stub.requestedPaths() {
 		path := strings.TrimPrefix(requested, "admin|/v1/")
-		if isKVDataPath(path) || isCredentialPath(path) {
+		if guardRequestPath(path) != nil {
 			t.Errorf("request reached a data or credential path: %s", requested)
 		}
 	}

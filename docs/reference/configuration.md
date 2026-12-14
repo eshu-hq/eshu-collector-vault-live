@@ -13,7 +13,7 @@ error message.
 | `targets[].vault_cluster_id` | Yes | None | Durable identity of one Vault cluster |
 | `targets[].address` | Yes | None | Vault HTTPS address for the target |
 | `targets[].token_env` | Yes | None | Name of the env var holding the read-only token |
-| `targets[].namespace` | No | Empty | Vault namespace for the target |
+| `targets[].namespace` | No | Empty (root) | Vault namespace for the target; `root` and `/` also mean the root namespace, which is sent with no `X-Vault-Namespace` header |
 | `targets[].display_name` | No | Empty | Operator-facing target label |
 | `targets[].environment` | No | Empty | Operator-declared environment label |
 | `targets[].source_uri` | No | Sanitized target address | Credential-free source address recorded on facts |

@@ -142,11 +142,14 @@ func TestNewHTTPAdapterNormalizes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newHTTPAdapter: %v", err)
 	}
-	if a.address != "http://vault:8200" || a.token != "tok" || a.namespace != "ns/" {
+	if a.address != "http://vault:8200" || a.token != "tok" || a.namespace != "ns" {
 		t.Fatalf("unexpected normalization: %+v", a)
 	}
 	if a.httpClient == nil {
 		t.Fatal("nil http client should select the SDK default")
+	}
+	if a.httpClient.CheckRedirect == nil {
+		t.Fatal("adapter client must refuse redirects")
 	}
 }
 

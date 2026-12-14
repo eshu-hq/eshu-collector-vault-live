@@ -5,6 +5,7 @@ package collector
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -53,9 +54,11 @@ func (c *Collector) Collect(
 	// blank.
 	uri := sanitizeVaultSourceURI(firstNonBlank(target.SourceURI, target.Address))
 	run := &collectRun{ctx: ctx, target: target, gapSeen: map[string]struct{}{}}
+	// Facts and join keys use the canonical namespace so a "root" target
+	// emits root semantics; the scope id keeps the configured spelling.
 	rootCtx := EnvelopeContext{
 		VaultClusterID:      target.VaultClusterID,
-		Namespace:           target.Namespace,
+		Namespace:           canonicalNamespace(target.Namespace),
 		ScopeID:             boundary.ScopeID,
 		GenerationID:        boundary.GenerationID,
 		CollectorInstanceID: c.collectorInstanceID,
@@ -150,6 +153,11 @@ func (r *collectRun) collectAuth(client Client, vaultCtx EnvelopeContext, root b
 	if err != nil {
 		if root && r.ctx.Err() == nil && isRootAuthDenied(err) {
 			return fmt.Errorf("vault root probe sys/auth: %w", err)
+		}
+		if root && r.ctx.Err() == nil && errors.Is(err, errNamespaceNotFound) {
+			// The configured target namespace does not exist: retrying the
+			// same config cannot succeed, and an empty generation would hide it.
+			return configValidationError{err: fmt.Errorf("vault root probe sys/auth: target %w", err)}
 		}
 		if aerr := r.absorb(vaultCtx, vaultFamilyAuthMounts, err); aerr != nil {
 			return aerr
@@ -337,8 +345,10 @@ func (r *collectRun) discoverNamespaces(client Client, vaultCtx EnvelopeContext,
 }
 
 // joinNamespace appends a child namespace name to a parent namespace path.
+// The parent is canonicalized first, so a "root" parent yields the bare child
+// ("team-a", never "root/team-a", which Vault and OpenBao answer with 404).
 func joinNamespace(parent, child string) string {
-	parent = strings.Trim(strings.TrimSpace(parent), "/")
+	parent = canonicalNamespace(parent)
 	if parent == "" {
 		return child
 	}

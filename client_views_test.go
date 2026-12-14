@@ -6,6 +6,7 @@ package collector
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -108,11 +109,12 @@ func TestPathHelpers(t *testing.T) {
 		{"a/.../b", false, false},
 		{"plain", false, false},
 	} {
-		if got := isKVDataPath(tc.path); got != tc.isKV {
-			t.Errorf("isKVDataPath(%q) = %v, want %v", tc.path, got, tc.isKV)
+		err := guardSegments(tc.path)
+		if got := errors.Is(err, errForbiddenDataPath); got != tc.isKV {
+			t.Errorf("guardSegments(%q) = %v, want data refusal %v", tc.path, err, tc.isKV)
 		}
-		if got := hasTraversalSegment(tc.path); got != tc.trav {
-			t.Errorf("hasTraversalSegment(%q) = %v, want %v", tc.path, got, tc.trav)
+		if got := errors.Is(err, errForbiddenPathTraversal); got != tc.trav {
+			t.Errorf("guardSegments(%q) = %v, want traversal refusal %v", tc.path, err, tc.trav)
 		}
 	}
 	if got := pathEscape("a b/"); got != "a%20b" {

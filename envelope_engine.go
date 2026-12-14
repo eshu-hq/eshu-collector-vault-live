@@ -151,7 +151,7 @@ func NewCoverageGapFact(ctx EnvelopeContext, resourceScope, errorClass, sourceUR
 	if errorClass != gapListFailed {
 		identity["error_class"] = errorClass
 	}
-	if namespace := strings.TrimSpace(ctx.Namespace); namespace != "" {
+	if namespace := ctx.namespace(); namespace != "" {
 		identity["namespace_fingerprint"] = ctx.fingerprintValue("namespace", namespace)
 	}
 	stableKey := StableID(document.KindCoverageWarning, identity)

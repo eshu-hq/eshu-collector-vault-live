@@ -25,6 +25,24 @@ func VaultScopeID(clusterID, namespace string) (string, error) {
 	}), nil
 }
 
+// canonicalNamespace normalizes a Vault namespace path: surrounding space and
+// slashes are trimmed, every spelling of the root namespace ("", "/", "root",
+// "/root/") becomes "", and a leading "root" segment is dropped
+// ("root/team-a" is "team-a"). Vault and OpenBao reserve the name "root" and
+// address the root namespace by omitting X-Vault-Namespace, so "root" never
+// appears in a namespace path they accept. The match is exact: another
+// spelling such as "Root" is sent as configured, so a wrong value surfaces as
+// namespace_not_found instead of silently collecting the root namespace. The
+// scope id keeps the configured spelling (see VaultScopeID); only requests
+// and fact fields use this form.
+func canonicalNamespace(namespace string) string {
+	segments := vaultPathSegments(namespace)
+	if len(segments) > 0 && segments[0] == "root" {
+		segments = segments[1:]
+	}
+	return strings.Join(segments, "/")
+}
+
 // authKey is the (cluster, namespace) key shared by config parsing and the
 // command-local client factory so the namespace dimension of the scope
 // identity is honored end to end. Both dimensions are significant: one

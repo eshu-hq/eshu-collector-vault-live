@@ -60,7 +60,9 @@ func (a *httpAdapter) ListAuthRoles(ctx context.Context, mount AuthMount) ([]Aut
 	if mountPath == "" {
 		return nil, nil
 	}
-	base := "auth/" + mountPath + "/role"
+	// The mount path comes from sys/auth: escape it so a hostile name cannot
+	// inject a query or fragment that hides a credential endpoint.
+	base := "auth/" + pathEscapePath(mountPath) + "/role"
 	names, err := a.listKeys(ctx, base)
 	if err != nil {
 		return nil, err

@@ -18,6 +18,10 @@ in another tab.
 - `auth_denied` failures? The token is invalid, or it can't read
   `sys/auth` in the target namespace. Fix the token or its policy;
   the claim won't retry on its own.
+- Non-retryable failure naming `namespace not found`? The target's
+  `namespace` doesn't exist on that Vault. Use `root` or leave it
+  empty for the root namespace; child namespaces are paths like
+  `team-a`, never `root/team-a`.
 - Retryable failures? Vault throttled (429) or errored (5xx), or the
   connection failed. The host retries after `Retry-After` or the
   60-second default.

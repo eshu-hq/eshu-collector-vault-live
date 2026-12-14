@@ -61,8 +61,8 @@ func validateEnvelopeContext(ctx EnvelopeContext) error {
 func vaultBasePayload(ctx EnvelopeContext) map[string]any {
 	return map[string]any{
 		"vault_cluster_id":         strings.TrimSpace(ctx.VaultClusterID),
-		"namespace_fingerprint":    ctx.fingerprintValue("namespace", ctx.Namespace),
-		"namespace_depth":          vaultPathDepth(ctx.Namespace),
+		"namespace_fingerprint":    ctx.fingerprintValue("namespace", ctx.namespace()),
+		"namespace_depth":          vaultPathDepth(ctx.namespace()),
 		"provider":                 providerVault,
 		"collector_instance_id":    strings.TrimSpace(ctx.CollectorInstanceID),
 		"redaction_policy_version": redactionPolicyVersion,
@@ -114,7 +114,7 @@ func (ctx EnvelopeContext) mountJoinKey(mountPath string) (string, error) {
 	if mountPath == "" {
 		return "", fmt.Errorf("vault mount join requires mount_path")
 	}
-	return ctx.fingerprintParts("mount_join", ctx.VaultClusterID, ctx.Namespace, mountPath), nil
+	return ctx.fingerprintParts("mount_join", ctx.VaultClusterID, ctx.namespace(), mountPath), nil
 }
 
 func (ctx EnvelopeContext) roleJoinKey(mountPath, roleName string) (string, error) {
@@ -134,7 +134,7 @@ func (ctx EnvelopeContext) policyJoinKey(policyName string) (string, error) {
 	if policyName == "" {
 		return "", fmt.Errorf("vault policy join requires policy_name")
 	}
-	return ctx.fingerprintParts("policy_join", ctx.VaultClusterID, ctx.Namespace, policyName), nil
+	return ctx.fingerprintParts("policy_join", ctx.VaultClusterID, ctx.namespace(), policyName), nil
 }
 
 func (ctx EnvelopeContext) policyJoinKeys(policyNames []string) []string {
@@ -154,7 +154,7 @@ func (ctx EnvelopeContext) groupJoinKey(groupID string) (string, error) {
 	if groupID == "" {
 		return "", fmt.Errorf("vault identity group join requires group_id")
 	}
-	return ctx.fingerprintParts("group_join", ctx.VaultClusterID, ctx.Namespace, groupID), nil
+	return ctx.fingerprintParts("group_join", ctx.VaultClusterID, ctx.namespace(), groupID), nil
 }
 
 func (ctx EnvelopeContext) entityJoinKey(entityID string) (string, error) {
@@ -162,7 +162,7 @@ func (ctx EnvelopeContext) entityJoinKey(entityID string) (string, error) {
 	if entityID == "" {
 		return "", fmt.Errorf("vault identity entity join requires entity_id")
 	}
-	return ctx.fingerprintParts("entity_join", ctx.VaultClusterID, ctx.Namespace, entityID), nil
+	return ctx.fingerprintParts("entity_join", ctx.VaultClusterID, ctx.namespace(), entityID), nil
 }
 
 // boundServiceAccountJoinKeys returns the cross-lane IAM-Vault join anchors
@@ -232,10 +232,16 @@ func setStrings(payload map[string]any, key string, values []string) {
 	}
 }
 
-// setNamespace records the plaintext Vault namespace path; the root
-// namespace is the empty string.
+// setNamespace records the plaintext Vault namespace path; every spelling of
+// the root namespace is the empty string.
 func (ctx EnvelopeContext) setNamespace(payload map[string]any) {
-	payload["namespace"] = strings.Trim(strings.TrimSpace(ctx.Namespace), "/")
+	payload["namespace"] = ctx.namespace()
+}
+
+// namespace returns the canonical namespace path used by every namespace
+// field and join key, so "root", "/", and "" share root semantics.
+func (ctx EnvelopeContext) namespace() string {
+	return canonicalNamespace(ctx.Namespace)
 }
 
 func vaultFact(

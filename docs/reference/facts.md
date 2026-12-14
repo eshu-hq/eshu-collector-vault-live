@@ -76,7 +76,8 @@ A `secrets_iam_coverage_warning` says one family is incomplete.
 | `error_class` | What happened |
 |---|---|
 | `permission_denied` | The token got a 403 on that family or path |
-| `refused_path` | The client refused a path: KV data, a credential endpoint, a traversal, or a malformed namespace name |
+| `refused_path` | The client refused a path or response: KV data, a credential endpoint, a traversal, a malformed path (query or fragment delimiter, backslash, control character, empty segment, double percent-encoding), a malformed namespace name, or a redirect, which is never followed |
+| `namespace_not_found` | Vault answered a child namespace's request with a 404 saying the namespace doesn't exist |
 | `truncated_response_body` | A response was over the 8 MiB limit |
 | `truncated_recursion_depth` | The KV walk or namespace walk hit its depth cap |
 | `truncated_path_limit` | The KV walk hit its path cap (50,000 per mount) |
@@ -90,6 +91,8 @@ Throttling (429), server errors (5xx), timeouts, and transport
 failures don't produce a warning: they fail the claim as retryable,
 so a generation missing data is never reported complete. A 401, or a
 403 on the target namespace's `sys/auth` read, fails the claim
-terminally as `auth_denied`.
+terminally as `auth_denied`. A target namespace Vault reports as not
+found fails the claim as non-retryable: it's a config error, and an
+empty generation would hide it.
 
 New to the words *fact* and *claim*? [Concepts](../concepts/README.md) defines them in plain language.

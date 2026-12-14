@@ -23,6 +23,7 @@ const (
 	gapTruncatedRoleLimit      = "truncated_role_limit"
 	gapNamespacesUnavailable   = "namespaces_unavailable"
 	gapPolicyParseFailed       = "policy_parse_failed"
+	gapNamespaceNotFound       = "namespace_not_found"
 )
 
 // familyErrorClass decides how one family-level Vault error affects the run.
@@ -32,7 +33,8 @@ const (
 // committing a generation that silently lacks data: throttling (429), server
 // errors (5xx), request timeouts (408), transport failures (status 0), and an
 // invalid token (401). Degradable errors become an explicit coverage
-// warning: a per-path 403, a refused metadata path, an oversized body, a
+// warning: a per-path 403, a refused metadata path or redirect, a namespace
+// Vault reports as not found, an oversized body, a
 // server without namespace support, and any other client-side status.
 func familyErrorClass(err error) (string, bool) {
 	var authErr vaultAuthError
@@ -47,9 +49,13 @@ func familyErrorClass(err error) (string, bool) {
 		return gapTruncatedResponseBody, false
 	case errors.Is(err, errNamespacesUnsupported):
 		return gapNamespacesUnavailable, false
+	case errors.Is(err, errNamespaceNotFound):
+		return gapNamespaceNotFound, false
 	case errors.Is(err, errForbiddenDataPath),
 		errors.Is(err, errForbiddenPathTraversal),
-		errors.Is(err, errForbiddenCredentialPath):
+		errors.Is(err, errForbiddenCredentialPath),
+		errors.Is(err, errForbiddenMalformedPath),
+		errors.Is(err, errRedirectRefused):
 		return gapRefusedPath, false
 	}
 	var httpErr sdktransport.HTTPError

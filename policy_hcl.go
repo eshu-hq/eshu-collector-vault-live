@@ -137,7 +137,9 @@ func (l *hclLexer) quoted() (hclToken, error) {
 }
 
 // heredoc lexes <<MARKER ... MARKER (and the indented <<-MARKER form) into
-// one string token without its trailing newline.
+// one string token without its trailing newline. It scans line by line from
+// the body start and stops at the terminator, so its cost is linear in the
+// heredoc's own length, never in the remaining source.
 func (l *hclLexer) heredoc() (hclToken, error) {
 	rest := l.src[l.pos+2:]
 	indented := strings.HasPrefix(rest, "-")
@@ -153,20 +155,20 @@ func (l *hclLexer) heredoc() (hclToken, error) {
 		return hclToken{}, fmt.Errorf("policy: heredoc without marker")
 	}
 	bodyStart := len(l.src) - len(rest) + nl + 1
-	lines := strings.SplitAfter(l.src[bodyStart:], "\n")
-	consumed := bodyStart
-	var body []string
-	for _, line := range lines {
-		consumed += len(line)
-		if strings.TrimSpace(line) == marker {
-			l.pos = consumed
-			text := strings.TrimSuffix(strings.Join(body, ""), "\n")
+	for lineStart := bodyStart; lineStart < len(l.src); {
+		lineEnd := len(l.src)
+		if i := strings.IndexByte(l.src[lineStart:], '\n'); i >= 0 {
+			lineEnd = lineStart + i + 1
+		}
+		if strings.TrimSpace(l.src[lineStart:lineEnd]) == marker {
+			l.pos = lineEnd
+			text := strings.TrimSuffix(l.src[bodyStart:lineStart], "\n")
 			if indented {
 				text = strings.TrimSpace(text)
 			}
 			return hclToken{kind: hclString, text: text}, nil
 		}
-		body = append(body, line)
+		lineStart = lineEnd
 	}
 	return hclToken{}, fmt.Errorf("policy: unterminated heredoc")
 }
@@ -320,18 +322,38 @@ func (p *hclParser) parseList(depth int) ([]any, error) {
 
 // hclToGeneric converts an ordered HCL value into the decoded-JSON shape
 // (map[string]any, []any, string) so HCL and JSON policies share one rule
-// extractor. For duplicate object keys the last value wins, matching HCL
-// decoding of attributes; labeled blocks nest under their labels.
+// extractor. Labeled blocks nest under their labels. A key repeated with
+// object values (HCL1 repeated blocks such as two allowed_parameters blocks)
+// accumulates into a []any of objects, which objectKeys merges, as Vault's
+// HCL1 decoding does. A key repeated with a non-object value keeps HCL
+// attribute semantics: the last value wins.
 func hclToGeneric(value any) any {
 	switch typed := value.(type) {
 	case []hclEntry:
 		out := make(map[string]any, len(typed))
+		// accumulated marks keys whose []any value was built here from
+		// repeated blocks, as distinct from a list literal in the source.
+		accumulated := map[string]bool{}
 		for _, entry := range typed {
 			nested := hclToGeneric(entry.value)
 			for i := len(entry.labels) - 1; i >= 0; i-- {
 				nested = map[string]any{entry.labels[i]: nested}
 			}
+			object, isObject := nested.(map[string]any)
+			existing, repeated := out[entry.key]
+			switch {
+			case isObject && accumulated[entry.key]:
+				out[entry.key] = append(existing.([]any), object)
+				continue
+			case isObject && repeated:
+				if prior, ok := existing.(map[string]any); ok {
+					out[entry.key] = []any{prior, object}
+					accumulated[entry.key] = true
+					continue
+				}
+			}
 			out[entry.key] = nested
+			delete(accumulated, entry.key)
 		}
 		return out
 	case []any:

@@ -21,8 +21,13 @@
 // identity entities, aliases, and groups, KV metadata, engine role names). KV
 // secret values are never read: the client refuses KV /data/ reads and every
 // credential endpoint (AppRole role-id/secret-id, creds, export, token,
-// cubbyhole, wrapping, lease) on the raw and percent-decoded path, so no code
-// path can wire a secret-value read. Join keys and fingerprints are
+// cubbyhole, wrapping, lease) on the raw and percent-decoded path. It also
+// refuses query and fragment delimiters, control characters, empty segments,
+// double percent-encoding, and a "metadata" segment not preceded by a real
+// KV mount, escapes Vault-returned mount paths, and never follows a
+// redirect, so no code path can wire a secret-value read. The root namespace
+// (configured as "", "/", or "root") is addressed without an
+// X-Vault-Namespace header. Join keys and fingerprints are
 // HMAC-keyed with the deployment-scoped redaction key; structural names
 // (mount paths, role, policy, and group names, ACL path patterns, KV paths,
 // parameter and claim key names) also travel in plaintext per

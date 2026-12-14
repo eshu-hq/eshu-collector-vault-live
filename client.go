@@ -13,7 +13,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
 
@@ -66,19 +65,28 @@ func newHTTPAdapter(address, token, namespace string, httpClient *http.Client) (
 	if httpClient == nil {
 		httpClient = sdktransport.DefaultHTTPClient(vaultHTTPTimeout)
 	}
+	// Copy the caller's client so refusing redirects never mutates a shared
+	// value. Following a redirect would replay X-Vault-Token to the Location
+	// target (net/http strips only standard auth headers) and would send a
+	// path guardRequestPath never inspected.
+	guarded := *httpClient
+	guarded.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
 	return &httpAdapter{
-		httpClient: httpClient,
+		httpClient: &guarded,
 		address:    strings.TrimRight(base.String(), "/"),
 		token:      strings.TrimSpace(token),
-		namespace:  strings.TrimSpace(namespace),
+		namespace:  canonicalNamespace(namespace),
 	}, nil
 }
 
 // WithNamespace returns a copy of the adapter scoped to an absolute Vault
-// namespace path; the token and transport are shared.
+// namespace path; the token and transport are shared. Every spelling of the
+// root namespace sends no X-Vault-Namespace header.
 func (a *httpAdapter) WithNamespace(namespace string) Client {
 	scoped := *a
-	scoped.namespace = strings.Trim(strings.TrimSpace(namespace), "/")
+	scoped.namespace = canonicalNamespace(namespace)
 	return &scoped
 }
 
@@ -105,6 +113,17 @@ var errResponseTooLarge = errors.New("vault: response body exceeds the metadata 
 // error ("unsupported path"): the server has no namespace support, as
 // distinct from a namespace with no children (a 404 with no errors).
 var errNamespacesUnsupported = errors.New("vault: namespaces are not supported by this server")
+
+// errNamespaceNotFound marks a 404 whose Vault error says the request's
+// namespace does not exist. It is never read as an empty listing: a missing
+// child namespace is a coverage gap, and a missing target namespace fails the
+// claim as a configuration error.
+var errNamespaceNotFound = errors.New("vault: namespace not found")
+
+// errRedirectRefused marks a 3xx response. The adapter never follows a
+// redirect, so the token never reaches another host and every requested path
+// passes guardRequestPath.
+var errRedirectRefused = errors.New("vault: refusing to follow a redirect")
 
 // errMalformedResponse marks a 200 body that is not the expected JSON shape.
 // It is a coverage gap, not a transient failure: retrying the same body
@@ -155,10 +174,17 @@ func (a *httpAdapter) do(ctx context.Context, path string, list bool, out any) (
 	switch resp.StatusCode {
 	case http.StatusOK:
 	case http.StatusNotFound:
-		return vaultResponse{unsupported: notFoundNamesError(resp.Body)}, nil
+		vaultErrors := notFoundErrors(resp.Body)
+		if namesMissingNamespace(vaultErrors) {
+			return vaultResponse{}, errNamespaceNotFound
+		}
+		return vaultResponse{unsupported: len(vaultErrors) > 0}, nil
 	case http.StatusUnauthorized, http.StatusForbidden:
 		return vaultResponse{}, vaultAuthError{statusCode: resp.StatusCode}
 	default:
+		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+			return vaultResponse{}, errRedirectRefused
+		}
 		return vaultResponse{}, sdktransport.HTTPError{
 			Provider:   "vault",
 			StatusCode: resp.StatusCode,
@@ -181,81 +207,26 @@ func (a *httpAdapter) do(ctx context.Context, path string, list bool, out any) (
 	return vaultResponse{found: true}, nil
 }
 
-// notFoundNamesError reports whether a 404 body carries a non-empty Vault
-// "errors" list. Vault answers an empty LIST with a bare 404 and an
-// unrouted path with a 404 naming the error.
-func notFoundNamesError(body io.Reader) bool {
+// notFoundErrors returns the Vault "errors" list of a 404 body, or nil.
+// Vault answers an empty LIST with a bare 404 and an unrouted path with a
+// 404 naming the error.
+func notFoundErrors(body io.Reader) []string {
 	var payload struct {
 		Errors []string `json:"errors"`
 	}
 	raw, err := io.ReadAll(io.LimitReader(body, 64<<10))
 	if err != nil || json.Unmarshal(raw, &payload) != nil {
-		return false
+		return nil
 	}
-	return len(payload.Errors) > 0
+	return payload.Errors
 }
 
-// guardRequestPath rejects traversal, KV data, and credential endpoints on
-// the raw and the percent-decoded path.
-func guardRequestPath(clean string) error {
-	decoded, err := url.PathUnescape(clean)
-	if err != nil {
-		return errForbiddenPathTraversal
-	}
-	if hasTraversalSegment(clean) || hasTraversalSegment(decoded) {
-		return errForbiddenPathTraversal
-	}
-	if isKVDataPath(clean) || isKVDataPath(decoded) {
-		return errForbiddenDataPath
-	}
-	if isCredentialPath(clean) || isCredentialPath(decoded) {
-		return errForbiddenCredentialPath
-	}
-	return nil
-}
-
-// credentialPathPrefixes are Vault API trees that hold tokens, wrapped or
-// per-token secrets, leases, or raw storage. The collector never reads them.
-var credentialPathPrefixes = [][]string{
-	{"cubbyhole"},
-	{"auth", "token"},
-	{"sys", "wrapping"},
-	{"sys", "leases"},
-	{"sys", "raw"},
-	{"sys", "storage"},
-}
-
-// credentialSegments are path segments that address credential issuance or
-// disclosure: AppRole role-id/secret-id, dynamic and static creds, key
-// export, response unwrapping, and token lookups.
-var credentialSegments = map[string]struct{}{
-	"role-id":            {},
-	"secret-id":          {},
-	"secret-id-accessor": {},
-	"custom-secret-id":   {},
-	"creds":              {},
-	"static-creds":       {},
-	"export":             {},
-	"unwrap":             {},
-	"lookup-self":        {},
-	"lookup-accessor":    {},
-}
-
-// isCredentialPath reports whether a Vault path addresses credential
-// material. Like isKVDataPath it is positional: segments after a KV
-// "metadata" segment are secret names under a metadata tree and are allowed.
-func isCredentialPath(path string) bool {
-	segments := strings.Split(strings.ToLower(path), "/")
-	for _, prefix := range credentialPathPrefixes {
-		if len(segments) >= len(prefix) && slices.Equal(segments[:len(prefix)], prefix) {
-			return true
-		}
-	}
-	for _, segment := range segments {
-		if segment == "metadata" {
-			return false
-		}
-		if _, bad := credentialSegments[segment]; bad {
+// namesMissingNamespace reports whether a 404 error list says the request's
+// namespace does not exist, as Vault Enterprise and OpenBao answer for an
+// unknown X-Vault-Namespace.
+func namesMissingNamespace(vaultErrors []string) bool {
+	for _, message := range vaultErrors {
+		if strings.Contains(strings.ToLower(message), "namespace not found") {
 			return true
 		}
 	}
@@ -267,37 +238,6 @@ func isCredentialPath(path string) bool {
 // facts, statuses, or logs (the handler only records the failure class).
 func vaultTransportError(_ string, err error) error {
 	return sdktransport.HTTPError{Provider: "vault", Message: "request failed", Cause: err}
-}
-
-// isKVDataPath reports whether a Vault path addresses a KV secret-data
-// operation (which must never be read). It scans segments left to right and
-// is positional, not a substring match: a "data" segment seen before any
-// "metadata" segment is treated as a KV data operation, while a "metadata"
-// segment seen first means any later "data" is just a secret legitimately
-// named "data" under .../metadata/... and is allowed.
-func isKVDataPath(path string) bool {
-	for _, segment := range strings.Split(strings.ToLower(path), "/") {
-		switch segment {
-		case "metadata":
-			return false
-		case "data":
-			return true
-		}
-	}
-	return false
-}
-
-// hasTraversalSegment reports whether any path segment is "." or "..", which
-// a Vault-returned key name could use to escape the intended subtree.
-// url.PathEscape does not encode dots, so this guard is required in addition
-// to per-segment escaping.
-func hasTraversalSegment(path string) bool {
-	for _, segment := range strings.Split(path, "/") {
-		if segment == "." || segment == ".." {
-			return true
-		}
-	}
-	return false
 }
 
 // listKeys issues a LIST and returns the child keys, or nil if the path is
@@ -342,11 +282,6 @@ func durationSeconds(raw json.RawMessage) int {
 		}
 	}
 	return 0
-}
-
-// pathEscape escapes a single Vault path segment for use in a request path.
-func pathEscape(segment string) string {
-	return url.PathEscape(strings.TrimSuffix(segment, "/"))
 }
 
 // ListNamespaces lists the direct child namespaces of the adapter's

@@ -30,10 +30,18 @@ func (a *httpAdapter) ListKVMetadata(ctx context.Context, mount SecretEngineMoun
 	if !isKVV2(mount) {
 		return KVListing{}, nil
 	}
+	mountPath := strings.Trim(mount.MountPath, "/")
+	if mountPath == "" {
+		// A blank mount would make the walk request "metadata/<key>", which
+		// addresses whatever is mounted at "metadata/", not a metadata tree.
+		return KVListing{}, nil
+	}
+	// The mount path comes from sys/mounts; escape it like a key path so a
+	// hostile name cannot inject a query or fragment.
 	walk := kvWalk{
 		adapter:   a,
 		mountPath: mount.MountPath,
-		metaRoot:  strings.TrimRight(mount.MountPath, "/") + "/metadata",
+		metaRoot:  pathEscapePath(mountPath) + "/metadata",
 		maxDepth:  positiveOr(a.kvMaxDepth, kvMaxRecursion),
 		maxPaths:  positiveOr(a.kvMaxPaths, kvMaxPathsScan),
 		gaps:      map[string]struct{}{},
@@ -152,16 +160,6 @@ func (a *httpAdapter) readKVMetadata(
 		DeleteVersionAfterSecs: durationSeconds(payload.Data.DeleteVersionAfter),
 		CustomMetadataKeys:     boundedMapKeys(payload.Data.CustomMetadata),
 	}, true, nil
-}
-
-// pathEscapePath escapes each segment of a multi-segment KV path while
-// keeping the separators.
-func pathEscapePath(path string) string {
-	segments := strings.Split(path, "/")
-	for i, segment := range segments {
-		segments[i] = pathEscape(segment)
-	}
-	return strings.Join(segments, "/")
 }
 
 // boundedMapKeys returns the sorted keys of m, capped so a pathological
