@@ -8,6 +8,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,10 +17,15 @@ import (
 	"testing"
 
 	collector "github.com/eshu-hq/eshu-collector-vault-live"
+	"github.com/eshu-hq/eshu-sdk/collector/seed"
 )
 
 const goodImage = "ghcr.io/eshu-hq/eshu-collector-vault-live@sha256:" +
 	"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+type errWriter struct{ err error }
+
+func (w errWriter) Write([]byte) (int, error) { return 0, w.err }
 
 func writeFile(t *testing.T, path string, content string, mode os.FileMode) {
 	t.Helper()
@@ -36,21 +43,45 @@ func TestSeedWritesBinaryAndManifestAndIsIdempotent(t *testing.T) {
 	dest := filepath.Join(dir, "nested", "component")
 	manifest := []byte("kind: ComponentPackage\n")
 
-	digest, err := seed(dest, executable, manifest)
+	report, err := seed.Install(seed.Options{
+		Dest:           dest,
+		ExecutablePath: executable,
+		Manifest:       manifest,
+	})
 	if err != nil {
-		t.Fatalf("seed() error = %v", err)
+		t.Fatalf("seed.Install() error = %v", err)
 	}
 	sum := sha256.Sum256([]byte("binary-bytes-v1"))
-	if digest != hex.EncodeToString(sum[:]) {
-		t.Fatalf("digest = %s", digest)
+	if report.BinarySHA256 != hex.EncodeToString(sum[:]) {
+		t.Fatalf("digest = %s", report.BinarySHA256)
+	}
+	if !report.BinaryChanged || !report.ManifestChanged {
+		t.Fatalf("first install report = %+v, want both changed", report)
 	}
 	assertSeeded(t, dest, "binary-bytes-v1", string(manifest))
 
-	// A second run, and a run over stale files, converges on the same state.
+	// A second run without drift reports unchanged.
+	again, err := seed.Install(seed.Options{
+		Dest:           dest,
+		ExecutablePath: executable,
+		Manifest:       manifest,
+	})
+	if err != nil {
+		t.Fatalf("second seed.Install() error = %v", err)
+	}
+	if again.BinaryChanged || again.ManifestChanged {
+		t.Fatalf("idempotent install report = %+v, want neither changed", again)
+	}
+
+	// Running over stale files converges on the same state.
 	writeFile(t, filepath.Join(dest, "collector"), "stale", 0o600)
 	writeFile(t, filepath.Join(dest, "manifest.yaml"), "stale", 0o600)
 	for range 2 {
-		if _, err := seed(dest, executable, manifest); err != nil {
+		if _, err := seed.Install(seed.Options{
+			Dest:           dest,
+			ExecutablePath: executable,
+			Manifest:       manifest,
+		}); err != nil {
 			t.Fatalf("re-seed error = %v", err)
 		}
 		assertSeeded(t, dest, "binary-bytes-v1", string(manifest))
@@ -96,25 +127,28 @@ func TestSeedRefusesBadInput(t *testing.T) {
 	dir := t.TempDir()
 	executable := filepath.Join(dir, "self")
 	writeFile(t, executable, "x", 0o600)
-	if _, err := seed("  ", executable, nil); err == nil {
-		t.Error("seed() with no destination error = nil")
+	if _, err := seed.Install(seed.Options{Dest: "  ", ExecutablePath: executable}); err == nil {
+		t.Error("seed.Install() with no destination error = nil")
 	}
-	if _, err := seed(filepath.Join(dir, "d"), filepath.Join(dir, "missing"), nil); err == nil {
-		t.Error("seed() with a missing executable error = nil")
+	if _, err := seed.Install(seed.Options{Dest: filepath.Join(dir, "d"), ExecutablePath: filepath.Join(dir, "missing")}); err == nil {
+		t.Error("seed.Install() with a missing executable error = nil")
 	}
 	blocker := filepath.Join(dir, "file")
 	writeFile(t, blocker, "x", 0o600)
-	if _, err := seed(filepath.Join(blocker, "sub"), executable, nil); err == nil {
-		t.Error("seed() under a regular file error = nil")
+	if _, err := seed.Install(seed.Options{Dest: filepath.Join(blocker, "sub"), ExecutablePath: executable}); err == nil {
+		t.Error("seed.Install() under a regular file error = nil")
+	}
+	if err := run(context.Background(), []string{"seed", "--dest", filepath.Join(dir, "out")}, nil, errWriter{err: errors.New("broken pipe")}, io.Discard, nil); err == nil {
+		t.Error("seed with failing stdout error = nil, want write error")
 	}
 }
 
 func TestManifestForStampsOnlyADigestPinnedImage(t *testing.T) {
 	t.Parallel()
 
-	got, err := manifestFor(collector.ManifestYAML, goodImage)
+	got, err := seed.ManifestFor(collector.ManifestYAML, goodImage)
 	if err != nil {
-		t.Fatalf("manifestFor() error = %v", err)
+		t.Fatalf("seed.ManifestFor() error = %v", err)
 	}
 	if !bytes.Contains(got, []byte("image: "+goodImage+"\n")) {
 		t.Fatalf("stamped manifest lacks the image:\n%s", got)
@@ -125,7 +159,7 @@ func TestManifestForStampsOnlyADigestPinnedImage(t *testing.T) {
 	if len(got) <= len(collector.ManifestYAML)-200 {
 		t.Fatal("stamping must not drop manifest lines")
 	}
-	unchanged, err := manifestFor(collector.ManifestYAML, "")
+	unchanged, err := seed.ManifestFor(collector.ManifestYAML, "")
 	if err != nil || !bytes.Equal(unchanged, collector.ManifestYAML) {
 		t.Fatalf("an empty --image-ref must leave the manifest untouched (err %v)", err)
 	}
@@ -134,12 +168,12 @@ func TestManifestForStampsOnlyADigestPinnedImage(t *testing.T) {
 		"ghcr.io/x@sha256:" + strings.Repeat("A", 64), "a b@sha256:" + strings.Repeat("a", 64), "@sha256:" + strings.Repeat("a", 64),
 		"a@@sha256:" + strings.Repeat("a", 64), "ghcr.io/x@sha256:" + strings.Repeat("a", 64) + " trailing",
 	} {
-		if _, err := manifestFor(collector.ManifestYAML, bad); err == nil {
-			t.Errorf("manifestFor(%q) error = nil, want rejection", bad)
+		if _, err := seed.ManifestFor(collector.ManifestYAML, bad); !errors.Is(err, seed.ErrInvalidImageRef) {
+			t.Errorf("seed.ManifestFor(%q) error = %v, want ErrInvalidImageRef", bad, err)
 		}
 	}
-	if _, err := manifestFor([]byte("spec: {}\n"), goodImage); err == nil {
-		t.Error("a manifest with no artifact image must not be stamped")
+	if _, err := seed.ManifestFor([]byte("spec: {}\n"), goodImage); !errors.Is(err, seed.ErrManifestImage) {
+		t.Errorf("a manifest with no artifact image error = %v, want ErrManifestImage", err)
 	}
 }
 
@@ -196,9 +230,9 @@ func TestSeedFromTheBuiltBinary(t *testing.T) {
 		t.Fatalf("seeded manifest lacks the stamped image:\n%s", manifest)
 	}
 	// The seeded binary is itself runnable: it rejects empty stdin without a shell.
-	run := exec.CommandContext(context.Background(), filepath.Join(dest, "collector"))
-	run.Stdin = strings.NewReader("")
-	if err := run.Run(); err == nil {
+	runCmd := exec.CommandContext(context.Background(), filepath.Join(dest, "collector"))
+	runCmd.Stdin = strings.NewReader("")
+	if err := runCmd.Run(); err == nil {
 		t.Fatal("seeded collector accepted empty stdin")
 	}
 }
@@ -211,9 +245,9 @@ func TestStampImageReplacesLiterally(t *testing.T) {
 	t.Parallel()
 
 	ref := "reg.invalid/$1/${0}@sha256:" + strings.Repeat("b", 64)
-	got, err := stampImage(collector.ManifestYAML, ref)
+	got, err := seed.StampImageRef(collector.ManifestYAML, ref)
 	if err != nil {
-		t.Fatalf("stampImage() error = %v", err)
+		t.Fatalf("seed.StampImageRef() error = %v", err)
 	}
 	if !bytes.Contains(got, []byte("image: "+ref+"\n")) {
 		t.Fatalf("the reference was not written literally:\n%s", got)
@@ -225,12 +259,12 @@ func TestSeedImageRefFlagWinsOverEnvironment(t *testing.T) {
 
 	envRef := "ghcr.io/env/vault-live@sha256:" + strings.Repeat("e", 64)
 	flagRef := "ghcr.io/flag/vault-live@sha256:" + strings.Repeat("f", 64)
-	run := func(t *testing.T, args []string, env string) (string, error) {
+	runSeedCmd := func(t *testing.T, args []string, env string) (string, error) {
 		t.Helper()
 		dest := filepath.Join(t.TempDir(), "component")
 		var out bytes.Buffer
-		err := runSeed(append([]string{"--dest", dest}, args...), &out, func(key string) string {
-			if key == imageRefEnv {
+		err := run(context.Background(), append([]string{"seed", "--dest", dest}, args...), nil, &out, &bytes.Buffer{}, func(key string) string {
+			if key == seed.ImageRefEnv {
 				return env
 			}
 			return ""
@@ -244,25 +278,25 @@ func TestSeedImageRefFlagWinsOverEnvironment(t *testing.T) {
 		}
 		return string(manifest), nil
 	}
-	if got, err := run(t, nil, envRef); err != nil || !strings.Contains(got, envRef) {
+	if got, err := runSeedCmd(t, nil, envRef); err != nil || !strings.Contains(got, envRef) {
 		t.Fatalf("env only: err=%v, want the environment reference stamped", err)
 	}
-	if got, err := run(t, []string{"--image-ref", flagRef}, envRef); err != nil || !strings.Contains(got, flagRef) || strings.Contains(got, envRef) {
+	if got, err := runSeedCmd(t, []string{"--image-ref", flagRef}, envRef); err != nil || !strings.Contains(got, flagRef) || strings.Contains(got, envRef) {
 		t.Fatalf("flag and env: err=%v, want the flag to win", err)
 	}
-	if got, err := run(t, nil, ""); err != nil || !strings.Contains(got, strings.Repeat("0", 64)) {
+	if got, err := runSeedCmd(t, nil, ""); err != nil || !strings.Contains(got, strings.Repeat("0", 64)) {
 		t.Fatalf("empty env: err=%v, want the repository placeholder unchanged", err)
 	}
-	if _, err := run(t, nil, "  "); err == nil {
-		t.Fatal("a blank but non-empty environment reference must fail, not be ignored")
+	if _, err := runSeedCmd(t, nil, "  "); !errors.Is(err, seed.ErrInvalidImageRef) {
+		t.Fatalf("blank env error = %v, want ErrInvalidImageRef", err)
 	}
-	if _, err := run(t, nil, "not-a-digest-ref"); err == nil {
-		t.Fatal("an invalid environment reference must fail, not be ignored")
+	if _, err := runSeedCmd(t, nil, "not-a-digest-ref"); !errors.Is(err, seed.ErrInvalidImageRef) {
+		t.Fatalf("invalid env error = %v, want ErrInvalidImageRef", err)
 	}
-	if _, err := run(t, []string{"--image-ref", "ghcr.io/x:latest"}, envRef); err == nil {
-		t.Fatal("an invalid flag reference must fail even when the environment is valid")
+	if _, err := runSeedCmd(t, []string{"--image-ref", "ghcr.io/x:latest"}, envRef); !errors.Is(err, seed.ErrInvalidImageRef) {
+		t.Fatalf("invalid flag error = %v, want ErrInvalidImageRef", err)
 	}
-	if _, err := run(t, []string{"--image", flagRef}, ""); err == nil {
-		t.Fatal("the old --image flag must no longer be accepted")
+	if _, err := runSeedCmd(t, []string{"--image", flagRef}, ""); !errors.Is(err, seed.ErrUsage) {
+		t.Fatalf("old --image flag error = %v, want ErrUsage", err)
 	}
 }

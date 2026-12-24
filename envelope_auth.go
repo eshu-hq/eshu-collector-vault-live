@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	sdkidentity "github.com/eshu-hq/eshu-sdk/factschema/identity"
 
 	"github.com/eshu-hq/eshu-collector-vault-live/document"
 )
@@ -27,7 +28,7 @@ func NewAuthMountFact(ctx EnvelopeContext, m AuthMount, sourceURI string) (sdk.F
 	if authMethod == "" {
 		return sdk.Fact{}, fmt.Errorf("vault auth mount observation requires auth_method")
 	}
-	stableKey := StableID(document.KindAuthMount, map[string]any{
+	stableKey := sdkidentity.StableID(document.KindAuthMount, map[string]any{
 		"mount_join_key":   mountKey,
 		"vault_cluster_id": strings.TrimSpace(ctx.VaultClusterID),
 	})
@@ -77,7 +78,7 @@ func NewAuthRoleFact(ctx EnvelopeContext, r AuthRole, sourceURI string) (sdk.Fac
 	)
 	selectorWildcard := hasWildcard(r.BoundServiceAccountNames) ||
 		hasWildcard(r.BoundServiceAccountNamespaces)
-	stableKey := StableID(document.KindAuthRole, map[string]any{
+	stableKey := sdkidentity.StableID(document.KindAuthRole, map[string]any{
 		"role_join_key":    roleKey,
 		"vault_cluster_id": strings.TrimSpace(ctx.VaultClusterID),
 	})

@@ -10,6 +10,8 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strings"
+
+	sdkidentity "github.com/eshu-hq/eshu-sdk/factschema/identity"
 )
 
 // redactionMarkerPrefix is the keyed-HMAC marker prefix the in-tree redaction
@@ -80,7 +82,7 @@ func writeRedactField(writer interface {
 // in-tree lane emits as "sha256:" + StableID("SecretsIAMKubernetesFingerprint",
 // {kind, parts}), and byte-equality here keeps that join intact.
 func k8sJoinKey(clusterID, namespace, name string) string {
-	return "sha256:" + StableID("SecretsIAMKubernetesFingerprint", map[string]any{
+	return "sha256:" + sdkidentity.StableID("SecretsIAMKubernetesFingerprint", map[string]any{
 		"kind": "service_account_join",
 		"parts": []string{
 			strings.TrimSpace(clusterID),

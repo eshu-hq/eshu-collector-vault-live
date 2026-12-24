@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	sdkidentity "github.com/eshu-hq/eshu-sdk/factschema/identity"
 
 	"github.com/eshu-hq/eshu-collector-vault-live/document"
 )
@@ -23,7 +24,7 @@ func NewACLPolicyFact(ctx EnvelopeContext, p ACLPolicy, sourceURI string) (sdk.F
 	if err != nil {
 		return sdk.Fact{}, err
 	}
-	stableKey := StableID(document.KindACLPolicy, map[string]any{
+	stableKey := sdkidentity.StableID(document.KindACLPolicy, map[string]any{
 		"policy_join_key":  policyKey,
 		"vault_cluster_id": strings.TrimSpace(ctx.VaultClusterID),
 	})
@@ -54,7 +55,7 @@ func NewKVMetadataFact(ctx EnvelopeContext, m KVMetadata, sourceURI string) (sdk
 	if pathFingerprint == "" {
 		return sdk.Fact{}, fmt.Errorf("vault kv metadata observation requires path")
 	}
-	stableKey := StableID(document.KindKVMetadata, map[string]any{
+	stableKey := sdkidentity.StableID(document.KindKVMetadata, map[string]any{
 		"kv_path_fingerprint": pathFingerprint,
 		"mount_join_key":      mountKey,
 		"vault_cluster_id":    strings.TrimSpace(ctx.VaultClusterID),
@@ -93,7 +94,7 @@ func NewSecretEngineMountFact(ctx EnvelopeContext, m SecretEngineMount, sourceUR
 	if mountType == "" {
 		return sdk.Fact{}, fmt.Errorf("vault secret engine mount observation requires mount_type")
 	}
-	stableKey := StableID(document.KindSecretEngineMount, map[string]any{
+	stableKey := sdkidentity.StableID(document.KindSecretEngineMount, map[string]any{
 		"mount_join_key":   mountKey,
 		"vault_cluster_id": strings.TrimSpace(ctx.VaultClusterID),
 	})
@@ -154,7 +155,7 @@ func NewCoverageGapFact(ctx EnvelopeContext, resourceScope, errorClass, sourceUR
 	if namespace := ctx.namespace(); namespace != "" {
 		identity["namespace_fingerprint"] = ctx.fingerprintValue("namespace", namespace)
 	}
-	stableKey := StableID(document.KindCoverageWarning, identity)
+	stableKey := sdkidentity.StableID(document.KindCoverageWarning, identity)
 	payload := vaultBasePayload(ctx)
 	payload["warning_kind"] = "partial_family"
 	payload["source_state"] = "partial"

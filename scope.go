@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	sdkidentity "github.com/eshu-hq/eshu-sdk/factschema/identity"
 )
 
 // VaultScopeID returns the deterministic durable scope id for one Vault
@@ -19,7 +21,7 @@ func VaultScopeID(clusterID, namespace string) (string, error) {
 	if clusterID == "" {
 		return "", fmt.Errorf("vault_cluster_id must not be blank")
 	}
-	return CollectorKind + ":" + StableID("VaultLiveScope", map[string]any{
+	return CollectorKind + ":" + sdkidentity.StableID("VaultLiveScope", map[string]any{
 		"vault_cluster_id": clusterID,
 		"namespace":        strings.TrimSpace(namespace),
 	}), nil

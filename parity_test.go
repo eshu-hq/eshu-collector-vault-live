@@ -9,6 +9,7 @@ import (
 	"time"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	sdkidentity "github.com/eshu-hq/eshu-sdk/factschema/identity"
 
 	"github.com/eshu-hq/eshu-collector-vault-live/document"
 )
@@ -21,23 +22,23 @@ import (
 // TestParityStableKeyGoldens pins three stable-id vectors computed from an
 // independent oracle of the in-tree encoding ({"fact_type":...,
 // "identity":...} with sorted keys and compact separators, SHA-256 hex), so
-// the ported StableID is proved byte-identical to the core facts.StableID it
-// replaces, not merely self-consistent.
+// the SDK factschema/identity.StableID is proved byte-identical to the core
+// facts.StableID it replaces, not merely self-consistent.
 func TestParityStableKeyGoldens(t *testing.T) {
 	t.Parallel()
 
-	if got, want := StableID("vault_auth_mount", map[string]any{
+	if got, want := sdkidentity.StableID("vault_auth_mount", map[string]any{
 		"mount_join_key": "join-1", "vault_cluster_id": "vault-a",
 	}), "f77d11727a9fe8fc36c1ee31571e74ca6ad5ab3b9b8b4a4b3e7dd299274f1ef6"; got != want {
 		t.Errorf("mount stable key golden = %q, want %q", got, want)
 	}
-	if got, want := StableID("secrets_iam_coverage_warning", map[string]any{
+	if got, want := sdkidentity.StableID("secrets_iam_coverage_warning", map[string]any{
 		"generation": "g1", "resource_scope": "acl_policies", "source_state": "partial",
 		"vault_cluster_id": "vault-a", "warning_kind": "partial_family",
 	}), "26cfbacd333986d4185b3295cd1e5cd9b02c9b1269d76e98bb39dd8a98493cbd"; got != want {
 		t.Errorf("warning stable key golden = %q, want %q", got, want)
 	}
-	if got, want := StableID("VaultLiveScope", map[string]any{
+	if got, want := sdkidentity.StableID("VaultLiveScope", map[string]any{
 		"namespace": "admin", "vault_cluster_id": "vault-a",
 	}), "de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754"; got != want {
 		t.Errorf("scope stable key golden = %q, want %q", got, want)

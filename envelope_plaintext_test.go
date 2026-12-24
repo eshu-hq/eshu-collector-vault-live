@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"reflect"
 	"testing"
+
+	sdkidentity "github.com/eshu-hq/eshu-sdk/factschema/identity"
 )
 
 // TestFactBuildersEmitPlaintextStructure pins the rc.25 plaintext fields next
@@ -98,7 +100,7 @@ func TestCoverageGapFactStableKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := StableID("secrets_iam_coverage_warning", map[string]any{
+	if want := sdkidentity.StableID("secrets_iam_coverage_warning", map[string]any{
 		"generation": root.GenerationID, "resource_scope": "kv_metadata", "source_state": "partial",
 		"vault_cluster_id": "vault-a", "warning_kind": "partial_family",
 	}); legacy.StableKey != want {
