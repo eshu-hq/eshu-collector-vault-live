@@ -12,36 +12,14 @@ import (
 	"testing"
 )
 
-// censusRecordRel is the #8869 AC2 extraction census record, relative to the
-// repository root. It must name every source family the cutover moves and the
-// credential boundary the extraction must preserve.
-const censusRecordRel = "docs/internal/evidence/8869-collector-vault-live-census.md"
-
-// censusSourceFamilies are the package directories the census record must
-// account for. They are asserted against the tree so the record cannot drift
-// silently when a family moves before extraction.
-var censusSourceFamilies = []string{
+// boundarySourceFamilies are the package directories that own the collector
+// runtime boundary and fact vocabulary.
+var boundarySourceFamilies = []string{
 	"runtime",
 	"document",
 }
 
-// censusRecordMustName lists strings the census record must contain: the scope
-// identity, the fact-kind vocabulary, and the credential-handling contract.
-var censusRecordMustName = []string{
-	"vault_live",
-	"vault_auth_mount",
-	"vault_auth_role",
-	"vault_acl_policy",
-	"vault_identity_entity",
-	"vault_identity_alias",
-	"vault_kv_metadata",
-	"vault_secret_engine_mount",
-	"secrets_iam_coverage_warning",
-	"token_env",
-	"ESHU_VAULT_LIVE_REDACTION_KEY",
-}
-
-func repoRootForCensus(t *testing.T) string {
+func repoRootForBoundary(t *testing.T) string {
 	t.Helper()
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
@@ -50,39 +28,21 @@ func repoRootForCensus(t *testing.T) string {
 	// file is runtime/extraction_census_test.go.
 	root := filepath.Dir(filepath.Dir(file))
 	if _, err := os.Stat(filepath.Join(root, "go.mod")); err != nil {
-		t.Fatalf("census repo root %s holds no go.mod: %v", root, err)
+		t.Fatalf("repo root %s holds no go.mod: %v", root, err)
 	}
 	return root
 }
 
-func TestExtractionCensusRecordNamesSourceFamilies(t *testing.T) {
-	body, err := os.ReadFile(filepath.Join(repoRootForCensus(t), censusRecordRel))
-	if err != nil {
-		t.Fatalf("read census record %s: %v", censusRecordRel, err)
-	}
-	text := string(body)
-	for _, family := range censusSourceFamilies {
-		if !strings.Contains(text, family) {
-			t.Errorf("census record %s does not name source family %s", censusRecordRel, family)
-		}
-	}
-	for _, want := range censusRecordMustName {
-		if !strings.Contains(text, want) {
-			t.Errorf("census record %s does not name %q", censusRecordRel, want)
-		}
-	}
-}
-
 func TestExtractionCensusPackagesExist(t *testing.T) {
-	root := repoRootForCensus(t)
-	for _, family := range censusSourceFamilies {
+	root := repoRootForBoundary(t)
+	for _, family := range boundarySourceFamilies {
 		info, err := os.Stat(filepath.Join(root, family))
 		if err != nil {
-			t.Errorf("census family %s missing from tree: %v", family, err)
+			t.Errorf("package family %s missing from tree: %v", family, err)
 			continue
 		}
 		if !info.IsDir() {
-			t.Errorf("census family %s is not a directory", family)
+			t.Errorf("package family %s is not a directory", family)
 		}
 	}
 }
@@ -129,9 +89,8 @@ func TestExtractionBoundaryConfigCarriesNoToken(t *testing.T) {
 // TestExtractionBoundaryKeyMaterialIsExplicit names the single permitted
 // exception to the no-secret boundary: the deployment-scoped HMAC redaction
 // key. Key is secret material by this package's own definition; it crosses
-// the boundary by design because the snapshot source redacts with it, and
-// the census records the exception. Any other key-material field, or the
-// same type under a different name, fails.
+// the boundary by design because the snapshot source redacts with it. Any
+// other key-material field, or the same type under a different name, fails.
 func TestExtractionBoundaryKeyMaterialIsExplicit(t *testing.T) {
 	keyType := reflect.TypeOf(Key{})
 	structs := []struct {
@@ -156,9 +115,9 @@ func TestExtractionBoundaryKeyMaterialIsExplicit(t *testing.T) {
 		}
 	}
 	// The exception must exist: if Config stops carrying the redaction key,
-	// the census exception claim is stale.
+	// this boundary exception is stale.
 	if !found {
-		t.Errorf("Config.RedactionKey of type Key not found; update the census exception claim")
+		t.Errorf("Config.RedactionKey of type Key not found; update the boundary exception test")
 	}
 }
 

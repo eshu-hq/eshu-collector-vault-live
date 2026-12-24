@@ -1,9 +1,5 @@
 # eshu-collector-vault-live
 
-**Status: pre-release.** Eshu core still owns this data in
-production. This repo has no authority to publish facts on its own
-yet.
-
 In a nutshell: this collector reads HashiCorp Vault setup metadata
 and hands Eshu evidence about how Vault is configured. Eshu can
 then answer which auth methods, policies, identities, and secret
@@ -52,6 +48,7 @@ Start at the [docs index](docs/README.md). Shortcuts people use most:
 | Page | What you'll find there |
 |---|---|
 | [Getting started](docs/getting-started/README.md) | Run it once, see facts come back |
+| [Example config](config.example.yaml) | Sanitized activation config matching `ParseSettings` |
 | [Configuration](docs/reference/configuration.md) | Every config field, credentials, and the claim budget |
 | [Facts](docs/reference/facts.md) | The fact kinds it emits, mirroring the manifest |
 | [Diagrams](docs/diagrams/README.md) | Every diagram, with captions and text versions |
@@ -70,5 +67,5 @@ Run `make ci` to check a change the way CI does.
 ## Contributing, security, and license
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a change.
-There's no `SECURITY.md` in this repo.
+To report a security vulnerability, use [GitHub Private Vulnerability Reporting](https://github.com/eshu-hq/eshu/security/advisories/new) and follow the org [SECURITY.md](https://github.com/eshu-hq/.github/blob/main/SECURITY.md) policy.
 Licensed under MIT; see [LICENSE](LICENSE).

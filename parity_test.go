@@ -13,7 +13,7 @@ import (
 	"github.com/eshu-hq/eshu-collector-vault-live/document"
 )
 
-// Extraction parity (#8869): the contracts the extracted collector preserves
+// Extraction parity: the contracts the standalone collector preserves
 // — admission at schema 1.0.0, byte-identical stable ids and redaction
 // markers, scope identity, generation binding, and credential redaction —
 // proved against ported constructors, including hostile inputs.

@@ -31,8 +31,8 @@
 // HMAC-keyed with the deployment-scoped redaction key; structural names
 // (mount paths, role, policy, and group names, ACL path patterns, KV paths,
 // parameter and claim key names) also travel in plaintext per
-// factschema/secretsiam/v1 rc.25, with email-shaped identity names and
-// credential-shaped descriptions screened out. Metric labels are bounded
+// factschema/secretsiam/v1 (v0.1.0-rc.27), with email-shaped identity names
+// and credential-shaped descriptions screened out. Metric labels are bounded
 // enums only. The collector gets no
 // Postgres, graph, queue, lease, workflow, or telemetry handle, and it never
 // imports the Eshu core module (boundary_test.go enforces this). The host
@@ -42,7 +42,4 @@
 // The manifest (manifest.yaml, a ComponentPackage) declares the single
 // admitted collector kind (vault_live), the digest-pinned artifact slot, and
 // the nine emitted vault fact kinds at their published schema versions.
-//
-// This repository holds no producer authority until the reviewed cutover
-// (eshu-hq/eshu#8869).
 package collector

@@ -1,10 +1,11 @@
 # Configuration
 
-There's no `config.example.*` file in this repo. The host request
-`config` object is the configuration, decoded by `ParseSettings`
-in `config.go`. Parse errors name config keys only and never quote
-a configured value, so a bad config won't leak anything into an
-error message.
+See [config.example.yaml](../../config.example.yaml) for a
+complete, sanitized example that passes `ParseSettings` validation.
+The host request `config` object carries the same structure (decoded
+by `ParseSettings` in `config.go`). Parse errors name config keys
+only and never quote a configured value, so a bad config won't leak
+anything into an error message.
 
 | Name | Required | Default | What it does |
 |---|---|---|---|
@@ -51,14 +52,16 @@ of them except the target namespace's `sys/auth` becomes a coverage
 warning rather than a failed claim. This repo ships no Vault policy file, so don't copy a
 policy from another repo without checking it against that list.
 KV `/data/` reads, AppRole `role-id` and `secret-id`, dynamic
-`creds`, Transit `export`, and token, cubbyhole, wrapping, and lease
-paths are refused in the client, so the token needs no access to
-secret values or credentials at all.
+`creds`, Transit `export`, and token, cubbyhole, wrapping, lease,
+and raw-storage (`sys/raw`, `sys/storage`) paths are refused in the
+client, so the token needs no access to secret values or credentials
+at all.
 
 ## Claim budget
 
 The transport caps one request at 1 MiB (`1 << 20` bytes) and one
-result at 32 MiB (`32 << 20` bytes). The claim deadline comes from
+result at 32 MiB (`32 << 20` bytes), and each Vault HTTP request
+times out after 30 seconds. The claim deadline comes from
 the host request; an expired deadline is a transport failure, not
 a served claim.
 

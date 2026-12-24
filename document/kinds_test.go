@@ -9,7 +9,7 @@ import (
 
 // TestFactKindVocabularyIsStable locks the emitted vocabulary: nine kinds,
 // no duplicates, no blanks. Adding a kind is a contract change that must
-// flow through the SDK pin test, the census record, and review.
+// flow through the SDK pin test, the manifest, and review.
 func TestFactKindVocabularyIsStable(t *testing.T) {
 	t.Parallel()
 

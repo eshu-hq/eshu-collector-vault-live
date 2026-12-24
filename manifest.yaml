@@ -76,6 +76,6 @@ spec:
       sourceConfidence:
         - reported
   telemetry:
-    # Declared only: the collector emits no metric under this prefix. See the
-    # README section "Operator signals".
+    # Declared only: the collector emits no metric under this prefix. See
+    # docs/guides/operate.md.
     metricsPrefix: eshu_dp_vault_live_collector_

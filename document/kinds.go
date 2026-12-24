@@ -3,9 +3,7 @@
 
 package document
 
-// Emitted fact-kind vocabulary for the vault-live collector, ported from the
-// in-tree go/internal/collector/vaultlive mappers (eshu-hq/eshu#8869), plus
-// vault_identity_group (eshu-hq/eshu-collector-vault-live#34). All eight
+// Emitted fact-kind vocabulary for the vault-live collector. All eight
 // source facts are metadata-only; the warning covers partial scope.
 const (
 	KindAuthMount         = "vault_auth_mount"
@@ -22,13 +20,13 @@ const (
 
 	// VaultLiveSchemaVersionV1 is the shared schema version for all nine
 	// kinds: every vault kind (plus the secrets_iam coverage warning) is at
-	// 1.0.0, and the pinned factschema fixture pack (v0.1.0-rc.25) ships the
+	// 1.0.0, and the pinned factschema fixture pack (v0.1.0-rc.27) ships the
 	// v1 JSON Schema for each.
 	VaultLiveSchemaVersionV1 = "1.0.0"
 )
 
 // FactKinds lists every fact kind this collector emits, in stable order. It
-// is the vocabulary the SDK pin test and the extraction census agree on.
+// is the vocabulary the SDK pin test and manifest agree on.
 var FactKinds = []string{
 	KindAuthMount,
 	KindAuthRole,

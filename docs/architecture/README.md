@@ -6,6 +6,13 @@ validates and commits them to Eshu core. This collector stores
 nothing itself. All diagrams live in
 [Diagrams](../diagrams/README.md); this page is the words.
 
+A few terms used across these docs: a *fact* is one small, typed
+piece of metadata-only evidence; a *claim* is one bounded request to
+collect one Vault cluster and namespace target; the *host* is the
+Eshu process that launches this binary, sends one claim on stdin, and
+validates and commits the returned facts. ACL means access control
+list, and KV means Vault's key-value secrets engine.
+
 ## Where it sits
 
 HashiCorp Vault -> this collector -> Eshu host process ->
@@ -25,7 +32,7 @@ Sequence diagram:
 
 ## When something goes wrong
 
-a claim for another collector kind or an unknown scope
+A claim for another collector kind or an unknown scope
 isn't served against the wrong target. Each metadata family reads
 independently; a family that fails doesn't sink the rest, and the
 partial result carries a coverage warning. Retryable failures
