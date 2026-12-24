@@ -9,6 +9,7 @@ import (
 	"time"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	sdkidentity "github.com/eshu-hq/eshu-sdk/factschema/identity"
 
 	"github.com/eshu-hq/eshu-collector-vault-live/document"
 )
@@ -85,7 +86,7 @@ func (ctx EnvelopeContext) fingerprintParts(kind string, parts ...string) string
 	for _, part := range parts {
 		normalized = append(normalized, strings.TrimSpace(part))
 	}
-	rawIdentity := StableID("SecretsIAMVaultFingerprint", map[string]any{
+	rawIdentity := sdkidentity.StableID("SecretsIAMVaultFingerprint", map[string]any{
 		"kind":  strings.TrimSpace(kind),
 		"parts": normalized,
 	})

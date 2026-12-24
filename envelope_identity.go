@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	sdkidentity "github.com/eshu-hq/eshu-sdk/factschema/identity"
 
 	"github.com/eshu-hq/eshu-collector-vault-live/document"
 )
@@ -23,7 +24,7 @@ func NewIdentityEntityFact(ctx EnvelopeContext, e IdentityEntity, sourceURI stri
 	if err != nil {
 		return sdk.Fact{}, err
 	}
-	stableKey := StableID(document.KindIdentityEntity, map[string]any{
+	stableKey := sdkidentity.StableID(document.KindIdentityEntity, map[string]any{
 		"entity_join_key":  entityKey,
 		"vault_cluster_id": strings.TrimSpace(ctx.VaultClusterID),
 	})
@@ -62,7 +63,7 @@ func NewIdentityAliasFact(ctx EnvelopeContext, a IdentityAlias, sourceURI string
 	if err != nil {
 		return sdk.Fact{}, err
 	}
-	stableKey := StableID(document.KindIdentityAlias, map[string]any{
+	stableKey := sdkidentity.StableID(document.KindIdentityAlias, map[string]any{
 		"alias_id":         ctx.fingerprintValue("alias_id", aliasID),
 		"vault_cluster_id": strings.TrimSpace(ctx.VaultClusterID),
 	})
@@ -93,7 +94,7 @@ func NewIdentityGroupFact(ctx EnvelopeContext, g IdentityGroup, sourceURI string
 	if err != nil {
 		return sdk.Fact{}, err
 	}
-	stableKey := StableID(document.KindIdentityGroup, map[string]any{
+	stableKey := sdkidentity.StableID(document.KindIdentityGroup, map[string]any{
 		"group_join_key":   groupKey,
 		"vault_cluster_id": strings.TrimSpace(ctx.VaultClusterID),
 	})
