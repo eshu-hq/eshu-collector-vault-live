@@ -21,7 +21,7 @@ skipped lanes stay skipped.
 |---|---|
 | Docs only (`README.md`, `LICENSE`, `CODEOWNERS`, `*.md`) | none |
 | Go sources, `go.mod`, `go.sum`, `.golangci.yml`, `Makefile` | `lint`, `test`, `race`, `boundary` |
-| Fixtures tests read (`manifest.yaml`: `go:embed` in `manifest.go`, read by `manifest_test.go`) | `test` only |
+| Fixtures tests read (`manifest.yaml`: `go:embed` in `manifest.go`, read by `manifest_test.go`; `config.example.yaml`: read by `config_example_test.go`) | `test` only |
 | Shell scripts (`**/*.sh`; no test executes one today) | `shell` only |
 | `Dockerfile`, `.dockerignore`, `manifest.yaml` (embedded, so a manifest change rebuilds the image) | `test`, `image` |
 | `go.mod` / `go.sum` / `.golangci.yml` | above plus `govulncheck` |

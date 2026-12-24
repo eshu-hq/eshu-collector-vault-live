@@ -18,13 +18,13 @@
 # Fixture classification (Eshu #9200 lesson: JSON under code paths is code):
 # manifest.yaml is go:embed'ed by manifest.go:13 and read by
 # manifest_test.go:56; it is also in the image class because the embed
-# means a manifest change rebuilds the image. boundary_test.go reads
-# go.mod, but go.mod changes already run the full Go lanes via the go and
-# deps classes, so go.mod needs no fixtures entry. scripts/pin-digest.sh
-# has no test reader today, and there is no testdata/ tree and no
-# *.example.* or *.json fixtures, so a shell-only PR runs shell only and a
-# fixtures entry for those classes would be dead config. README.md is not
-# read by any test, so prose edits stay in the docs class.
+# means a manifest change rebuilds the image. config.example.yaml is read by
+# config_example_test.go, so edits to it must run the test lane.
+# boundary_test.go reads go.mod, but go.mod changes already run the full Go
+# lanes via the go and deps classes, so go.mod needs no fixtures entry.
+# scripts/pin-digest.sh has no test reader today, and there is no testdata/
+# tree, so a shell-only PR runs shell only. README.md is not read by any
+# test, so prose edits stay in the docs class.
 #
 # Pinned actions (re-verify with git ls -remote when auditing; Dependabot
 # github-actions proposes weekly grouped bumps):
@@ -96,6 +96,7 @@ jobs:
               - 'Makefile'
             fixtures:
               - 'manifest.yaml'
+              - 'config.example.yaml'
             shell:
               - '**/*.sh'
             deps:

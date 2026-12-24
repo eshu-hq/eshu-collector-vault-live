@@ -11,7 +11,7 @@ Nothing is stored (or changed) here.
 go run ./cmd/collector --sdk-stdio < request.json > result.json
 ```
 
-There's no fixture mode here: the host request `config` object is the configuration. Copy the field shapes from [Configuration](../reference/configuration.md) and make sure the token env var and `ESHU_VAULT_LIVE_REDACTION_KEY` are set in the process environment before you run it.
+There's no fixture mode here: the host request `config` object is the configuration. Start from [config.example.yaml](../../config.example.yaml) and [Configuration](../reference/configuration.md), and make sure the token env var and `ESHU_VAULT_LIVE_REDACTION_KEY` are set in the process environment before you run it.
 
 ## What just happened?
 
@@ -24,7 +24,7 @@ in [Diagrams](../diagrams/README.md) and
 
 ## Where next?
 
-- Every knob: [Configuration](../reference/configuration.md)
+- Example config and every knob: [config.example.yaml](../../config.example.yaml) and [Configuration](../reference/configuration.md)
 - What comes out: [Facts](../reference/facts.md)
-- Day-2 work: [Guides](../guides/README.md)
-- New words and boundaries: [Concepts](../concepts/README.md)
+- Install, operate, and troubleshoot: [Seed and install](../guides/seed-and-install.md), [Operate](../guides/operate.md), [Troubleshoot](../guides/troubleshoot.md)
+- Flow and trust boundary: [Architecture](../architecture/README.md)

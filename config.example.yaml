@@ -1,0 +1,32 @@
+# Example activation configuration for eshu-collector-vault-live.
+#
+# The host passes this object as `request.config` (JSON over --sdk-stdio),
+# which ParseSettings in config.go decodes and validates. All field names and
+# defaults match config.go.
+#
+# Required process environment variables at claim time:
+#   ESHU_VAULT_LIVE_REDACTION_KEY  Deployment-scoped HMAC key for fingerprints
+#   VAULT_LIVE_TOKEN               Read-only Vault token (named by token_env)
+#
+# Never place literal tokens, secrets, passwords, credentials, API keys, or
+# private keys in config: ParseSettings rejects them fail-closed.
+
+collector_instance_id: vault-live-prod
+targets:
+  - vault_cluster_id: vault-prod-us-east
+    address: https://vault.example.com:8200
+    token_env: VAULT_LIVE_TOKEN
+    # Empty, "/", or "root" targets the root namespace (no X-Vault-Namespace
+    # header). Child namespaces use relative paths such as "team-a".
+    namespace: ""
+    display_name: Production Vault (us-east)
+    environment: production
+    source_uri: https://vault.example.com:8200
+    # Optional Eshu Kubernetes cluster ID used to derive ServiceAccount join
+    # keys for Kubernetes auth mounts, plus per-mount overrides.
+    kubernetes_cluster_id: k8s-prod-default
+    kubernetes_cluster_ids:
+      kubernetes-east: k8s-prod-east
+    # When true, enumerates child namespaces via sys/namespaces (bounded to
+    # depth 8 and 256 child namespaces per claim).
+    discover_namespaces: false

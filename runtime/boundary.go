@@ -9,9 +9,7 @@ import (
 )
 
 // CollectorKind is the source-system / scope collector-kind identifier for
-// the live Vault metadata collector. It must agree with the in-tree scope
-// identity it is extracted from; extraction_census_test.go locks that
-// agreement.
+// the live Vault metadata collector.
 const CollectorKind = "vault_live"
 
 // ClusterTarget is one configured Vault collection boundary: a Vault cluster

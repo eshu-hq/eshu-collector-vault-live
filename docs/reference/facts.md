@@ -8,7 +8,7 @@ The table below mirrors `spec.emittedFacts` in
 change as the manifest. That file declares 9 fact kinds, all at
 schema version `1.0.0` with `reported` confidence (Vault reported
 it). Payload shapes come from `secretsiam/v1` in
-`github.com/eshu-hq/eshu-sdk/factschema` `v0.1.0-rc.25`.
+`github.com/eshu-hq/eshu-sdk/factschema` `v0.1.0-rc.27`.
 
 | Fact kind | What you get |
 |---|---|
@@ -56,7 +56,7 @@ name that looks like an email address is left out (its fingerprint
 stays). A mount description is dropped whole if it looks like it
 holds credential material or an email address, and is otherwise
 capped at 256 characters. GCP bindings keep only
-`*.gserviceaccount.com` service accounts.
+`*.gserviceaccount.com` service accounts and the `*` wildcard.
 
 ## Kubernetes join keys
 
@@ -79,7 +79,7 @@ A `secrets_iam_coverage_warning` says one family is incomplete.
 | `refused_path` | The client refused a path or response: KV data, a credential endpoint, a traversal, a malformed path (query or fragment delimiter, backslash, control character, empty segment, double percent-encoding), a malformed namespace name, or a redirect, which is never followed |
 | `namespace_not_found` | Vault answered a child namespace's request with a 404 saying the namespace doesn't exist |
 | `truncated_response_body` | A response was over the 8 MiB limit |
-| `truncated_recursion_depth` | The KV walk or namespace walk hit its depth cap |
+| `truncated_recursion_depth` | The KV walk (max depth 32) or namespace walk (max depth 8) hit its depth cap |
 | `truncated_path_limit` | The KV walk hit its path cap (50,000 per mount) |
 | `truncated_namespace_limit` | Namespace discovery hit its cap (256 per claim) |
 | `truncated_role_limit` | An engine listed more than 1,024 role or key names |
@@ -95,4 +95,4 @@ terminally as `auth_denied`. A target namespace Vault reports as not
 found fails the claim as non-retryable: it's a config error, and an
 empty generation would hide it.
 
-New to the words *fact* and *claim*? [Concepts](../concepts/README.md) defines them in plain language.
+New to the words *fact* and *claim*? [Architecture](../architecture/README.md) defines them in plain language.

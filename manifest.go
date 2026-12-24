@@ -6,7 +6,7 @@ package collector
 import _ "embed"
 
 // ManifestYAML is the component manifest shipped with this component. The
-// seed subcommand (a later lane) writes it next to the binary so an init
+// seed subcommand writes it next to the binary so an init
 // container can hand the host a matching manifest without a shell or the
 // repository checkout.
 //

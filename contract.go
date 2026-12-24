@@ -17,8 +17,7 @@ const (
 	// with metadata.id in manifest.yaml.
 	ComponentID = "dev.eshu.collector.vault-live"
 	// CollectorKind is the durable collector family name for live Vault
-	// metadata facts. It agrees with the in-tree scope identity the lane was
-	// extracted from (runtime.CollectorKind, locked by the extraction census).
+	// metadata facts.
 	CollectorKind = runtime.CollectorKind
 	// SourceSystem is the source system name facts carry when the claim does
 	// not name one. Hosted claims carry the activation's source system.

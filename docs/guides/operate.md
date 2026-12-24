@@ -35,8 +35,8 @@ handle.
 
 | Dependency | Version or contract | Where it's pinned |
 |---|---|---|
-| `github.com/eshu-hq/eshu-sdk/collector` | `v0.2.0-rc.4` | `go.mod` |
-| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.1.0-rc.25` | `go.mod` |
+| `github.com/eshu-hq/eshu-sdk/collector` | `v0.2.0-rc.4` | [go.mod](../../go.mod) |
+| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.1.0-rc.27` | [go.mod](../../go.mod) |
 | Host protocol | `collector-sdk/v1alpha1`, `process` adapter | [manifest.yaml](../../manifest.yaml) |
 | Eshu core compatibility | `>=0.0.5 <0.2.0` | [manifest.yaml](../../manifest.yaml) |
 | Producer identity | `dev.eshu.collector.vault-live`, version `0.1.1` | [manifest.yaml](../../manifest.yaml) |
