@@ -1,11 +1,11 @@
 # eshu-collector-vault-live
 
-In a nutshell: this collector reads HashiCorp Vault setup metadata
-and hands Eshu evidence about how Vault is configured. Eshu can
-then answer which auth methods, policies, identities, and secret
-engines a Vault cluster has, without anyone ever reading a secret
-value. The collector only collects and returns evidence; it
-doesn't store anything itself and never changes Vault.
+Within Eshu's end-to-end context graph, this collector maps HashiCorp
+Vault auth mounts, roles, and ACL policies to the services and
+workloads that authenticate to Vault and govern secret access across
+your supply chain, without ever reading a secret value. It reads
+Vault setup metadata over the HTTPS API and hands typed facts to the
+Eshu host; it stores nothing itself and never changes Vault.
 
 ```mermaid
 flowchart LR
@@ -41,9 +41,72 @@ With no arguments (or `--sdk-stdio`) the binary reads one
 to stdout. The host owns claims and commits; this binary never
 commits facts itself.
 
+## Required permissions and least-privilege Vault policy
+
+Provide a short-lived, read-only Vault token via the environment
+variable named by `token_env` (never inline in config). The client
+issues only `GET` and `LIST` metadata requests and never reads
+secret data-plane paths or writes to Vault.
+
+Minimum policy scoped to the metadata endpoints the client reads
+(replace `<mount>` placeholders with the mounts you want to collect):
+
+```hcl
+# Auth and secret-engine mount inventory
+path "sys/auth"   { capabilities = ["read"] }
+path "sys/mounts" { capabilities = ["read"] }
+
+# ACL policies (body is parsed into metadata rules and hashed, never emitted raw)
+path "sys/policies/acl"   { capabilities = ["list"] }
+path "sys/policies/acl/+" { capabilities = ["read"] }
+
+# Auth roles (kubernetes, aws, gcp, approle, jwt, oidc mounts)
+path "auth/<mount>/role"   { capabilities = ["list"] }
+path "auth/<mount>/role/+" { capabilities = ["read"] }
+
+# Identity entities, aliases, and groups
+path "identity/entity/id"         { capabilities = ["list"] }
+path "identity/entity/id/+"       { capabilities = ["read"] }
+path "identity/entity-alias/id"   { capabilities = ["list"] }
+path "identity/entity-alias/id/+" { capabilities = ["read"] }
+path "identity/group/id"          { capabilities = ["list"] }
+path "identity/group/id/+"        { capabilities = ["read"] }
+
+# KV v2 metadata only — never grant read on <kv-mount>/data/*
+path "<kv-mount>/metadata"   { capabilities = ["list"] }
+path "<kv-mount>/metadata/*" { capabilities = ["read", "list"] }
+
+# Engine role and key names only (list-only)
+path "<pki-mount>/roles"      { capabilities = ["list"] }
+path "<database-mount>/roles" { capabilities = ["list"] }
+path "<transit-mount>/keys"   { capabilities = ["list"] }
+
+# Optional: child namespace discovery (only when discover_namespaces is true)
+path "sys/namespaces" { capabilities = ["list"] }
+```
+
+- **No secret data-plane access:** Never grant `<kv-mount>/data/*` or
+  credential-issuing paths. In code (`client_guard.go`), the client
+  refuses KV `/data/` paths, AppRole `role-id`/`secret-id`, dynamic
+  and static `creds`, Transit `export`, `cubbyhole/*`,
+  `auth/token/*`, `sys/wrapping/*`, `sys/leases/*`, `sys/raw/*`, and
+  `sys/storage/*`, and never follows HTTP redirects.
+- **Scoped degradation:** `sys/auth` in the target namespace is the
+  root auth probe (a `401` or `403` fails the claim as `auth_denied`).
+  A `403` on any other path records a `secrets_iam_coverage_warning`
+  (`permission_denied`) and continues, so you can restrict the policy
+  to a subset of mounts or families.
+
+See [Configuration](docs/reference/configuration.md#credentials-and-least-privilege)
+for token handling, redaction (`ESHU_VAULT_LIVE_REDACTION_KEY`), and
+target options.
+
 ## Documentation
 
-Start at the [docs index](docs/README.md). Shortcuts people use most:
+Start at the [docs index](docs/README.md) for this collector, or go
+back to the [central Eshu documentation](https://github.com/eshu-hq/eshu/blob/main/docs/public/index.md)
+for platform architecture, deployment, and query guides. Shortcuts
+people use most:
 
 | Page | What you'll find there |
 |---|---|
@@ -58,7 +121,7 @@ Start at the [docs index](docs/README.md). Shortcuts people use most:
 - [eshu](https://github.com/eshu-hq/eshu), Eshu core
 - [eshu-sdk](https://github.com/eshu-hq/eshu-sdk), collector and fact-schema contracts
 - [eshu-deploy](https://github.com/eshu-hq/eshu-deploy), deployment charts and activations
-- [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md), [Start Here](https://github.com/eshu-hq/eshu/blob/main/docs/public/start-here.md), and the 31-repo [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md).
+- [Central Eshu docs](https://github.com/eshu-hq/eshu/blob/main/docs/public/index.md), [Start Here](https://github.com/eshu-hq/eshu/blob/main/docs/public/start-here.md), [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md), and the 31-repo [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md).
 
 ## Development
 
