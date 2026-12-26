@@ -33,7 +33,7 @@
 # Lane bodies:
 #   eshu-hq/.github go-collector-ci v2   4d01ab90baf5dd77c21cc1ee6bdf701332613449
 # Go tools (installed at the org pins inside the reusable lanes, never
-# latest): golangci-lint v2.12.2 (same binary Eshu uses; config in
+# latest): golangci-lint v2.13.0 (same binary Eshu uses; config in
 # .golangci.yml), govulncheck v1.9.0 run with -scan package (Go 1.26
 # SSA-safe), gosec v2.27.1 run with -no-fail (advisory on PRs; scheduled
 # runs fail via gosec-fail-on-findings so findings stay issue-visible).
@@ -129,6 +129,7 @@ jobs:
       working-directory: .
       coverage-floor: 90.5
       go-version-file: go.mod
+      golangci-lint-version: v2.13.0
       run-image: true
       image-tag: eshu-collector-vault-live:ci
       run-lint: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || needs.changes.outputs.go == 'true' || needs.changes.outputs.deps == 'true' || needs.changes.outputs.workflows == 'true' }}

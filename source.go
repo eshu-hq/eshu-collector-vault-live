@@ -29,7 +29,7 @@ func NewCollector(config SourceConfig) (*Collector, error) {
 	if collectorID == "" {
 		return nil, fmt.Errorf("vault live collector instance id is required")
 	}
-	if config.Key.isZero() {
+	if config.Key.IsZero() {
 		return nil, fmt.Errorf("vault live collector redaction key is required")
 	}
 	if len(config.Targets) == 0 {

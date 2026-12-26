@@ -5,10 +5,10 @@
 `make ci` is the whole local contract: it runs the `lint`, `test`, and
 `race` lane commands from `.github/workflows/ci.yml`, including the
 coverage floor. Run it before every push. The one external binary is
-`golangci-lint` at v2.12.2 (the version Eshu uses):
+`golangci-lint` at v2.13.0 (the version Eshu uses):
 
 ```bash
-go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2
+go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.0
 ```
 
 ## CI lanes

@@ -8,7 +8,7 @@ The table below mirrors `spec.emittedFacts` in
 change as the manifest. That file declares 9 fact kinds, all at
 schema version `1.0.0` with `reported` confidence (Vault reported
 it). Payload shapes come from `secretsiam/v1` in
-`github.com/eshu-hq/eshu-sdk/factschema` `v0.1.0`.
+`github.com/eshu-hq/eshu-sdk/factschema` `v0.2.0`.
 
 | Fact kind | What you get |
 |---|---|

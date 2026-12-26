@@ -39,7 +39,7 @@ func TestParseSettingsResolvesTokenFromEnv(t *testing.T) {
 	if len(settings.Source.Targets) != 1 || settings.Source.Targets[0].VaultClusterID != "vault-a" {
 		t.Fatalf("targets = %+v", settings.Source.Targets)
 	}
-	if settings.Key.isZero() {
+	if settings.Key.IsZero() {
 		t.Fatalf("redaction key is zero, want resolved key from %s", envRedactionKey)
 	}
 	target := settings.Source.Targets[0]

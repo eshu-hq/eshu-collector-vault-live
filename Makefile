@@ -1,6 +1,6 @@
 # Local parity for CI: `make ci` runs the lint, test, and race lane
 # commands from .github/workflows/ci.yml. That target is the whole local
-# contract. golangci-lint is the one external binary (v2.12.2, the version
+# contract. golangci-lint is the one external binary (v2.13.0, the version
 # Eshu uses); see CONTRIBUTING.md for the one-time install.
 
 .PHONY: ci lint test race
