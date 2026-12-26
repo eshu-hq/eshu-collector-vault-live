@@ -31,7 +31,7 @@
 // HMAC-keyed with the deployment-scoped redaction key; structural names
 // (mount paths, role, policy, and group names, ACL path patterns, KV paths,
 // parameter and claim key names) also travel in plaintext per
-// factschema/secretsiam/v1 (v0.1.0), with email-shaped identity names
+// factschema/secretsiam/v1 (v0.2.0), with email-shaped identity names
 // and credential-shaped descriptions screened out. Metric labels are bounded
 // enums only. The collector gets no
 // Postgres, graph, queue, lease, workflow, or telemetry handle, and it never
