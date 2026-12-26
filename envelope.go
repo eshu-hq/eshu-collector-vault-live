@@ -9,6 +9,7 @@ import (
 	"time"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	sdkredact "github.com/eshu-hq/eshu-sdk/collector/redact"
 	sdkidentity "github.com/eshu-hq/eshu-sdk/factschema/identity"
 
 	"github.com/eshu-hq/eshu-collector-vault-live/document"
@@ -52,7 +53,7 @@ func validateEnvelopeContext(ctx EnvelopeContext) error {
 		return fmt.Errorf("vault observation requires collector_instance_id")
 	case ctx.FencingToken <= 0:
 		return fmt.Errorf("vault observation fencing_token must be positive")
-	case ctx.Key.isZero():
+	case ctx.Key.IsZero():
 		return fmt.Errorf("vault observation requires redaction key")
 	default:
 		return nil
@@ -90,7 +91,7 @@ func (ctx EnvelopeContext) fingerprintParts(kind string, parts ...string) string
 		"kind":  strings.TrimSpace(kind),
 		"parts": normalized,
 	})
-	return ctx.Key.marker(rawIdentity, "vault_metadata", strings.TrimSpace(kind))
+	return sdkredact.String(rawIdentity, "vault_metadata", strings.TrimSpace(kind), ctx.Key).Marker
 }
 
 func (ctx EnvelopeContext) fingerprintPath(path string) string {
