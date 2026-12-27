@@ -55,21 +55,45 @@ func hostConfig(t *testing.T, base map[string]any, update *scopecursor.Update) m
 	if update == nil || update.Hold {
 		t.Fatalf("hostConfig needs an advancing update, got %+v", update)
 	}
-	metadata := make(map[string]any, len(update.Metadata))
-	for k, v := range update.Metadata {
-		metadata[k] = v
-	}
 	out := make(map[string]any, len(base)+1)
 	for k, v := range base {
 		out[k] = v
 	}
-	out[scopecursor.HostConfigKey] = map[string]any{
+	wire := map[string]any{
 		"cursor_value": update.CursorValue,
-		"metadata":     metadata,
 		"cas_version":  json.Number("3"),
 		"updated_at":   cursorTestEpoch.Format(time.RFC3339Nano),
 	}
+	if len(update.Metadata) > 0 {
+		metadata := make(map[string]any, len(update.Metadata))
+		for k, v := range update.Metadata {
+			metadata[k] = v
+		}
+		wire["metadata"] = metadata
+	}
+	out[scopecursor.HostConfigKey] = wire
 	return out
+}
+
+func assertUnconfirmedSentinelUpdate(t *testing.T, result sdk.Result, update *scopecursor.Update) {
+	t.Helper()
+	if update == nil || update.Hold || update.CursorValue != CursorUnconfirmedSentinel ||
+		update.ETag != "" || update.Serial != "" || update.WatermarkAt != "" || len(update.Metadata) != 0 {
+		t.Fatalf("update = %+v, want explicit unconfirmed sentinel advance {CursorValue:%q}", update, CursorUnconfirmedSentinel)
+	}
+	raw, err := scopecursor.MarshalResult(result, update)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wire struct {
+		Cursor map[string]any `json:"cursor"`
+	}
+	if err := json.Unmarshal(raw, &wire); err != nil {
+		t.Fatal(err)
+	}
+	if len(wire.Cursor) != 1 || wire.Cursor["cursor_value"] != CursorUnconfirmedSentinel {
+		t.Fatalf("wire cursor = %v, want exactly {cursor_value:%q}", wire.Cursor, CursorUnconfirmedSentinel)
+	}
 }
 
 func mustHandleCursor(
@@ -243,7 +267,7 @@ func TestHandleContentChangeForcesFullEmit(t *testing.T) {
 	}
 }
 
-func TestHandleDegradedScanHoldsCursor(t *testing.T) {
+func TestHandleDegradedScanEmitsUnconfirmedSentinel(t *testing.T) {
 	t.Parallel()
 
 	degraded := aclFailClient{cursorTestClient()}
@@ -255,26 +279,14 @@ func TestHandleDegradedScanHoldsCursor(t *testing.T) {
 		if !hasCoverageWarning(result.Facts) {
 			t.Fatal("expected a coverage warning fact in the degraded scan")
 		}
-		if update == nil || !update.Hold {
-			t.Fatalf("update = %+v, want hold=true", update)
+		if !strings.HasPrefix(result.Generation.FreshnessHint, "partial:") {
+			t.Fatalf("freshness_hint = %q, want partial:<sha256>", result.Generation.FreshnessHint)
 		}
-		raw, err := scopecursor.MarshalResult(result, update)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var wire struct {
-			Cursor map[string]any `json:"cursor"`
-		}
-		if err := json.Unmarshal(raw, &wire); err != nil {
-			t.Fatal(err)
-		}
-		if len(wire.Cursor) != 1 || wire.Cursor["hold"] != true {
-			t.Fatalf("wire cursor = %v, want exactly {hold:true}", wire.Cursor)
-		}
+		assertUnconfirmedSentinelUpdate(t, result, update)
 		wantDecisions(t, &log, "held")
 	})
 
-	t.Run("matching stored cursor never lets a degraded scan advance or skip", func(t *testing.T) {
+	t.Run("matching stored cursor emits unconfirmed sentinel without copying stale clean hint", func(t *testing.T) {
 		t.Parallel()
 		_, first := mustHandleCursor(t, cursorHandler(t, cursorTestEpoch, cursorTestClient(), nil), testHandlerSettings())
 		var log bytes.Buffer
@@ -284,23 +296,32 @@ func TestHandleDegradedScanHoldsCursor(t *testing.T) {
 		if result.State == sdk.ResultUnchanged || len(result.Facts) == 0 {
 			t.Fatalf("State=%q facts=%d, a degraded scan must emit its facts", result.State, len(result.Facts))
 		}
-		if update == nil || !update.Hold {
-			t.Fatalf("update = %+v, want hold=true", update)
+		if !strings.HasPrefix(result.Generation.FreshnessHint, "partial:") || result.Generation.FreshnessHint == first.CursorValue {
+			t.Fatalf("freshness_hint = %q, must not copy stale clean digest %q", result.Generation.FreshnessHint, first.CursorValue)
 		}
+		assertUnconfirmedSentinelUpdate(t, result, update)
 		wantDecisions(t, &log, "held")
 	})
 }
 
-func TestPlanCursorPartialStateHolds(t *testing.T) {
+func TestPlanCursorPartialStateEmitsUnconfirmedSentinel(t *testing.T) {
 	t.Parallel()
 
-	result := sdk.Result{State: sdk.ResultPartial, Generation: sdk.Generation{FreshnessHint: "partial:abc"}}
-	_, update, decision := planCursor(result, scopecursor.State{}, false, cursorPlan{
-		fingerprint: strings.Repeat("a", 64), now: cursorTestEpoch,
-	})
-	if update == nil || !update.Hold || decision != scopecursor.DecisionHeld {
-		t.Fatalf("update=%+v decision=%q, want hold/held", update, decision)
+	stored := scopecursor.State{
+		CursorValue: "complete:" + strings.Repeat("b", 64),
+		Metadata:    scopecursor.NewMetadata(strings.Repeat("a", 64), CursorDigestVersion, cursorTestEpoch, nil),
 	}
+	result := sdk.Result{State: sdk.ResultPartial, Generation: sdk.Generation{FreshnessHint: "partial:abc"}}
+	got, update, decision := planCursor(result, stored, true, cursorPlan{
+		fingerprint: strings.Repeat("a", 64), now: cursorTestEpoch.Add(time.Hour),
+	})
+	if got.State != sdk.ResultPartial || got.Generation.FreshnessHint != "partial:abc" {
+		t.Fatalf("result = %+v, want ResultPartial keeping its own freshness_hint", got)
+	}
+	if decision != scopecursor.DecisionHeld {
+		t.Fatalf("decision = %q, want held", decision)
+	}
+	assertUnconfirmedSentinelUpdate(t, got, update)
 }
 
 func TestPlanCursorRetryableAndTerminalNeverCarryCursor(t *testing.T) {

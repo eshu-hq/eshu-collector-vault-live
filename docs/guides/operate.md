@@ -41,20 +41,31 @@ runs, never a terminal failure).
 
 | Situation | Result | `cursor` object |
 |---|---|---|
-| No stored cursor, or any guard mismatch | `complete` with all facts | advance to the new digest, `full_at` set to now |
+| No stored cursor, stored unconfirmed sentinel, or any guard mismatch | `complete` with all facts | advance to the new digest, `full_at` set to now |
 | Clean scan, digest equals the stored `cursor_value`, guards match, `full_at` under 24 h | `unchanged`, zero facts | same digest, `full_at` kept |
 | Stored `full_at` 24 h old or older | `complete` with all facts | advance, `full_at` refreshed (backstop) |
-| Any coverage warning (denied, truncated, or unparsable family) | `complete` with all facts | `{"hold": true}`, stored cursor untouched |
+| Partial result or any coverage warning (denied, truncated, or unparsable family) | `partial` or `complete` with all facts (`partial:<sha256>` freshness hint) | `{"cursor_value": "vault-live-unconfirmed"}` (`hold` false/omitted, no metadata), overwriting any prior clean digest |
 | `retryable` or `terminal` | failure result | none, ever |
 
-`cursor_value` is the existing share-safe `complete:<sha256>` content
-digest. The guards in `cursor.metadata` are `config_fingerprint` (a SHA-256
-of the effective non-secret target config and scope id; the token, the token
-env name, and the redaction key are never inputs), `digest_version`
-(`vault-live-cursor-v1`), and `full_at`. No URL, host name, secret path, or
-secret value appears in any cursor field. Each claim logs one closed
-`cursor_decision` line on stderr (`miss`, `advanced`, `unchanged`, `held`,
-`backstop_forced`, or `ignored_invalid`).
+For clean scans, `cursor_value` is the existing share-safe
+`complete:<sha256>` content digest, and the guards in `cursor.metadata` are
+`config_fingerprint` (a SHA-256 of the effective non-secret target config and
+scope id; the token, the token env name, and the redaction key are never
+inputs), `digest_version` (`vault-live-cursor-v1`), and `full_at`. For partial
+or degraded scans, `cursor_value` is the unconfirmed sentinel
+`vault-live-unconfirmed` with `hold` false and no metadata; a stored sentinel
+never matches a subsequent claim as `unchanged` (even if the next claim is
+also degraded), so recovery to a prior clean Vault state always emits in full.
+No URL, host name, secret path, or secret value appears in any cursor field.
+
+Each committed claim (`complete`, `partial`, or `unchanged`) logs one closed
+`cursor_decision` line on stderr (`miss`, `advanced`, `unchanged`, `held` for
+an unconfirmed sentinel write, or `backstop_forced`). If the injected
+`host_scope_cursor` is malformed or oversized, the collector logs an
+additional `ignored_invalid` line (with its closed `reason`) first, so a
+committed claim with a malformed cursor logs two lines. `retryable` and
+`terminal` failures never log a claim-outcome `cursor_decision` line (only
+`ignored_invalid` if the injected cursor was malformed before the failure).
 
 ## Dependencies
 

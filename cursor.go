@@ -21,6 +21,13 @@ const (
 	// from. Bump it whenever contentFreshnessHint changes shape: a stored
 	// cursor with another version is a guard mismatch and forces a full emit.
 	CursorDigestVersion = "vault-live-cursor-v1"
+	// CursorUnconfirmedSentinel is emitted as cursor_value (with hold=false
+	// and no etag, serial, watermark_at, or metadata) on any committed partial
+	// or degraded scan. Because a partial or degraded commit still advances
+	// ingestion_scopes.active_generation_id, holding a prior clean digest
+	// would let a later recovery to that same Vault state wrongly return
+	// unchanged and strand the graph on the degraded generation.
+	CursorUnconfirmedSentinel = "vault-live-unconfirmed"
 	// CursorBackstopMaxAge caps how long a stored cursor may suppress a full
 	// emit. Vault exposes no ETag or 304, so the unchanged decision rests on
 	// the content digest alone; the age cap bounds any digest blind spot.
@@ -41,11 +48,13 @@ type cursorPlan struct {
 //
 // A retryable or terminal result never carries a cursor. A partial or
 // degraded scan (a coverage-warning fact marks a denied, truncated, or
-// unparsable family) holds the stored cursor: the facts still emit in full,
-// but the cursor must not advance past an incomplete view. A clean complete
-// scan advances the cursor to its content digest, or collapses to an
-// unchanged result with zero facts when the stored cursor still matches the
-// digest, the config guards, and the age cap.
+// unparsable family) emits its facts in full without copying any stale clean
+// digest into generation.freshness_hint and advances the cursor to
+// CursorUnconfirmedSentinel (hold=false, empty metadata), logging DecisionHeld
+// because no clean digest was confirmed. A clean complete scan advances the
+// cursor to its content digest, or collapses to an unchanged result with zero
+// facts when the stored cursor is not the unconfirmed sentinel and still
+// matches the digest, the config guards, and the age cap.
 func planCursor(
 	result sdk.Result,
 	state scopecursor.State,
@@ -56,21 +65,22 @@ func planCursor(
 	case sdk.ResultRetryable, sdk.ResultTerminal:
 		return result, nil, ""
 	case sdk.ResultPartial:
-		return result, scopecursor.Hold(), scopecursor.DecisionHeld
+		return result, unconfirmedCursorUpdate(), scopecursor.DecisionHeld
 	}
 	if hasCoverageWarning(result.Facts) {
-		return result, scopecursor.Hold(), scopecursor.DecisionHeld
+		return result, unconfirmedCursorUpdate(), scopecursor.DecisionHeld
 	}
 
 	hint := result.Generation.FreshnessHint
 	decision := scopecursor.DecisionMiss
 	if found {
 		decision = scopecursor.DecisionAdvanced
-		if scopecursor.GuardMatch(state, plan.fingerprint, CursorDigestVersion) {
+		if state.CursorValue != CursorUnconfirmedSentinel &&
+			scopecursor.GuardMatch(state, plan.fingerprint, CursorDigestVersion) {
 			switch {
 			case scopecursor.BackstopDue(state, plan.now, CursorBackstopMaxAge):
 				decision = scopecursor.DecisionBackstopForced
-			case state.CursorValue == hint:
+			case hint != "" && state.CursorValue == hint:
 				return unchangedResult(result), &scopecursor.Update{
 					CursorValue: hint,
 					Metadata: scopecursor.NewMetadata(
@@ -83,6 +93,13 @@ func planCursor(
 		CursorValue: hint,
 		Metadata:    scopecursor.NewMetadata(plan.fingerprint, CursorDigestVersion, plan.now, nil),
 	}, decision
+}
+
+// unconfirmedCursorUpdate returns the explicit sentinel cursor advance emitted
+// on any committed partial or degraded result so the host overwrites any prior
+// clean digest.
+func unconfirmedCursorUpdate() *scopecursor.Update {
+	return &scopecursor.Update{CursorValue: CursorUnconfirmedSentinel}
 }
 
 // storedFullAt returns the full_at stamp of the stored cursor so an unchanged

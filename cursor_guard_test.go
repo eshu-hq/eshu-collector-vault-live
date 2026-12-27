@@ -293,3 +293,197 @@ func TestCursorCarriesNoSecretMaterial(t *testing.T) {
 		}
 	}
 }
+
+// fakeHostCursorStore mirrors core Eshu's collector_scope_cursors semantics:
+// nil or hold=true leaves the prior stored cursor untouched, while hold=false
+// overwrites the stored cursor atomically on commit.
+type fakeHostCursorStore struct {
+	stored *scopecursor.Update
+}
+
+func (s *fakeHostCursorStore) apply(update *scopecursor.Update) {
+	if update == nil || update.Hold {
+		return
+	}
+	cp := *update
+	if len(update.Metadata) > 0 {
+		cp.Metadata = make(map[string]string, len(update.Metadata))
+		for k, v := range update.Metadata {
+			cp.Metadata[k] = v
+		}
+	}
+	s.stored = &cp
+}
+
+func (s *fakeHostCursorStore) configFor(t *testing.T, base map[string]any) map[string]any {
+	t.Helper()
+	if s.stored == nil {
+		return base
+	}
+	return hostConfig(t, base, s.stored)
+}
+
+func (s *fakeHostCursorStore) state() (scopecursor.State, bool) {
+	if s.stored == nil {
+		return scopecursor.State{}, false
+	}
+	var meta map[string]string
+	if len(s.stored.Metadata) > 0 {
+		meta = make(map[string]string, len(s.stored.Metadata))
+		for k, v := range s.stored.Metadata {
+			meta[k] = v
+		}
+	}
+	return scopecursor.State{
+		CursorValue: s.stored.CursorValue,
+		ETag:        s.stored.ETag,
+		Serial:      s.stored.Serial,
+		Metadata:    meta,
+		CASVersion:  3,
+		UpdatedAt:   cursorTestEpoch,
+	}, true
+}
+
+func TestHandleCleanDegradedCleanRecoveryDoesNotSkip(t *testing.T) {
+	t.Parallel()
+
+	var store fakeHostCursorStore
+	base := testHandlerSettings()
+
+	// Claim 1: clean A commits in full and advances the cursor to digest(A).
+	claim1, update1 := mustHandleCursor(t, cursorHandler(t, cursorTestEpoch, cursorTestClient(), nil), store.configFor(t, base))
+	cleanDigest := claim1.Generation.FreshnessHint
+	if claim1.State != sdk.ResultComplete || len(claim1.Facts) == 0 || !strings.HasPrefix(cleanDigest, "complete:") {
+		t.Fatalf("claim 1 State=%q facts=%d hint=%q, want complete digest with facts",
+			claim1.State, len(claim1.Facts), cleanDigest)
+	}
+	store.apply(update1)
+
+	// Claim 2: degraded B commits with a coverage warning and must advance the
+	// host cursor to the unconfirmed sentinel rather than holding digest(A).
+	var log2 bytes.Buffer
+	claim2, update2 := mustHandleCursor(t,
+		cursorHandler(t, cursorTestEpoch.Add(time.Hour), aclFailClient{cursorTestClient()}, &log2),
+		store.configFor(t, base))
+	if claim2.State != sdk.ResultComplete || !hasCoverageWarning(claim2.Facts) {
+		t.Fatalf("claim 2 State=%q warning=%v, want degraded complete", claim2.State, hasCoverageWarning(claim2.Facts))
+	}
+	if !strings.HasPrefix(claim2.Generation.FreshnessHint, "partial:") || claim2.Generation.FreshnessHint == cleanDigest {
+		t.Fatalf("claim 2 freshness_hint = %q, must not copy stale clean digest %q", claim2.Generation.FreshnessHint, cleanDigest)
+	}
+	assertUnconfirmedSentinelUpdate(t, claim2, update2)
+	wantDecisions(t, &log2, "held")
+	store.apply(update2)
+
+	// Claim 3: clean A recovers well under the 24h backstop. It MUST commit A
+	// in full and MUST NOT emit ResultUnchanged against Claim 1's digest.
+	var log3 bytes.Buffer
+	t3 := cursorTestEpoch.Add(2 * time.Hour)
+	claim3, update3 := mustHandleCursor(t, cursorHandler(t, t3, cursorTestClient(), &log3), store.configFor(t, base))
+	if claim3.State != sdk.ResultComplete || len(claim3.Facts) != len(claim1.Facts) {
+		t.Fatalf("claim 3 State=%q facts=%d, want complete with %d facts", claim3.State, len(claim3.Facts), len(claim1.Facts))
+	}
+	if claim3.Generation.FreshnessHint != cleanDigest || update3 == nil || update3.Hold || update3.CursorValue != cleanDigest {
+		t.Fatalf("claim 3 hint=%q update=%+v, want advance to %q", claim3.Generation.FreshnessHint, update3, cleanDigest)
+	}
+	if update3.Metadata[scopecursor.MetaFullAt] != t3.Format(time.RFC3339) {
+		t.Fatalf("claim 3 full_at = %q, want %q", update3.Metadata[scopecursor.MetaFullAt], t3.Format(time.RFC3339))
+	}
+	wantDecisions(t, &log3, "advanced")
+	store.apply(update3)
+
+	// Claim 4: clean A again after recovery now safely short-circuits.
+	claim4, update4 := mustHandleCursor(t,
+		cursorHandler(t, cursorTestEpoch.Add(3*time.Hour), cursorTestClient(), nil),
+		store.configFor(t, base))
+	if claim4.State != sdk.ResultUnchanged || len(claim4.Facts) != 0 || update4 == nil ||
+		update4.Metadata[scopecursor.MetaFullAt] != t3.Format(time.RFC3339) {
+		t.Fatalf("claim 4 State=%q facts=%d update=%+v, want unchanged preserving full_at", claim4.State, len(claim4.Facts), update4)
+	}
+}
+
+func TestHandleStoredSentinelNeverMatchesSubsequentClaim(t *testing.T) {
+	t.Parallel()
+
+	t.Run("repeated degraded scan never returns unchanged", func(t *testing.T) {
+		t.Parallel()
+		var store fakeHostCursorStore
+		base := testHandlerSettings()
+		degraded := aclFailClient{cursorTestClient()}
+
+		_, u1 := mustHandleCursor(t, cursorHandler(t, cursorTestEpoch, cursorTestClient(), nil), store.configFor(t, base))
+		store.apply(u1)
+		_, u2 := mustHandleCursor(t, cursorHandler(t, cursorTestEpoch.Add(time.Hour), degraded, nil), store.configFor(t, base))
+		store.apply(u2)
+
+		var log3 bytes.Buffer
+		r3, u3 := mustHandleCursor(t, cursorHandler(t, cursorTestEpoch.Add(2*time.Hour), degraded, &log3), store.configFor(t, base))
+		if r3.State != sdk.ResultComplete || !hasCoverageWarning(r3.Facts) || !strings.HasPrefix(r3.Generation.FreshnessHint, "partial:") {
+			t.Fatalf("r3 State=%q warning=%v hint=%q, want degraded complete", r3.State, hasCoverageWarning(r3.Facts), r3.Generation.FreshnessHint)
+		}
+		assertUnconfirmedSentinelUpdate(t, r3, u3)
+		wantDecisions(t, &log3, "held")
+	})
+
+	t.Run("planCursor clean -> ResultPartial -> clean commits in full", func(t *testing.T) {
+		t.Parallel()
+		var store fakeHostCursorStore
+		fp := strings.Repeat("a", 64)
+		cleanDigest := "complete:" + strings.Repeat("1", 64)
+		cleanRes := sdk.Result{
+			State:      sdk.ResultComplete,
+			Generation: sdk.Generation{FreshnessHint: cleanDigest},
+			Facts:      []sdk.Fact{{Kind: "vault_auth_mount", StableKey: "k1"}},
+		}
+
+		// Claim 1: clean A.
+		s1, f1 := store.state()
+		_, u1, _ := planCursor(cleanRes, s1, f1, cursorPlan{fingerprint: fp, now: cursorTestEpoch})
+		store.apply(u1)
+
+		// Claim 2: ResultPartial B must emit the sentinel and keep its partial hint.
+		s2, f2 := store.state()
+		partialRes := sdk.Result{State: sdk.ResultPartial, Generation: sdk.Generation{FreshnessHint: "partial:" + strings.Repeat("2", 64)}}
+		got2, u2, d2 := planCursor(partialRes, s2, f2, cursorPlan{fingerprint: fp, now: cursorTestEpoch.Add(time.Hour)})
+		if got2.State != sdk.ResultPartial || got2.Generation.FreshnessHint != partialRes.Generation.FreshnessHint || d2 != scopecursor.DecisionHeld {
+			t.Fatalf("claim 2 got=%+v decision=%q", got2, d2)
+		}
+		assertUnconfirmedSentinelUpdate(t, got2, u2)
+		store.apply(u2)
+
+		// Claim 3a: another ResultPartial against stored sentinel never returns unchanged.
+		s3, f3 := store.state()
+		got3p, u3p, d3p := planCursor(partialRes, s3, f3, cursorPlan{fingerprint: fp, now: cursorTestEpoch.Add(2 * time.Hour)})
+		if got3p.State != sdk.ResultPartial || d3p != scopecursor.DecisionHeld {
+			t.Fatalf("claim 3p got=%+v decision=%q, want partial/held", got3p, d3p)
+		}
+		assertUnconfirmedSentinelUpdate(t, got3p, u3p)
+
+		// Claim 3b: clean A recovery against stored sentinel must emit in full.
+		got3, u3, d3 := planCursor(cleanRes, s3, f3, cursorPlan{fingerprint: fp, now: cursorTestEpoch.Add(2 * time.Hour)})
+		if got3.State != sdk.ResultComplete || len(got3.Facts) != 1 || d3 != scopecursor.DecisionAdvanced {
+			t.Fatalf("claim 3 got State=%q facts=%d decision=%q, want complete/1/advanced", got3.State, len(got3.Facts), d3)
+		}
+		if u3 == nil || u3.Hold || u3.CursorValue != cleanDigest {
+			t.Fatalf("claim 3 update = %+v, want advance to %q", u3, cleanDigest)
+		}
+	})
+
+	t.Run("stored sentinel with forged matching metadata never returns unchanged", func(t *testing.T) {
+		t.Parallel()
+		fp := strings.Repeat("a", 64)
+		forged := scopecursor.State{
+			CursorValue: CursorUnconfirmedSentinel,
+			Metadata:    scopecursor.NewMetadata(fp, CursorDigestVersion, cursorTestEpoch, nil),
+		}
+		res := sdk.Result{
+			State:      sdk.ResultComplete,
+			Generation: sdk.Generation{FreshnessHint: CursorUnconfirmedSentinel},
+			Facts:      []sdk.Fact{{Kind: "vault_auth_mount", StableKey: "k1"}},
+		}
+		got, _, decision := planCursor(res, forged, true, cursorPlan{fingerprint: fp, now: cursorTestEpoch.Add(time.Hour)})
+		if got.State != sdk.ResultComplete || decision != scopecursor.DecisionAdvanced {
+			t.Fatalf("forged sentinel State=%q decision=%q, want complete/advanced", got.State, decision)
+		}
+	})
+}

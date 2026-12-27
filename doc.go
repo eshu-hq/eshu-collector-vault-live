@@ -17,7 +17,9 @@
 // The claim runner mirrors the SDK command runner and additionally honors the
 // host-owned scope cursor (config.host_scope_cursor): a clean scan whose
 // content digest matches the stored cursor returns an unchanged result with
-// zero facts, and a degraded scan holds the cursor (see cursor.go).
+// zero facts, while a partial or degraded scan advances the cursor to an
+// unconfirmed sentinel so a later clean recovery cannot short-circuit as
+// unchanged (see cursor.go).
 // With the seed subcommand it writes its own binary and manifest into a
 // directory so an init container can install the component without a shell.
 //

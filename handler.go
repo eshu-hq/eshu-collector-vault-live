@@ -103,7 +103,8 @@ func (h Handler) Handle(ctx context.Context, request sdk.Request) (sdk.Result, e
 // and strips Config["host_scope_cursor"] (malformed state fails open to a full
 // scan, never terminal), then returns the optional cursor update to emit
 // beside the result: an advance or an unchanged preserve for a clean scan,
-// hold for a degraded one, and nil for a retryable or terminal result.
+// an unconfirmed sentinel advance (CursorUnconfirmedSentinel) for a partial
+// or degraded one, and nil for a retryable or terminal result.
 func (h Handler) HandleWithCursor(
 	ctx context.Context,
 	request sdk.Request,
