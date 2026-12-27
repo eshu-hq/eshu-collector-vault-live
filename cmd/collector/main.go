@@ -11,8 +11,6 @@ import (
 	"os"
 
 	collector "github.com/eshu-hq/eshu-collector-vault-live"
-	sdk "github.com/eshu-hq/eshu-sdk/collector"
-	"github.com/eshu-hq/eshu-sdk/collector/command"
 	"github.com/eshu-hq/eshu-sdk/collector/seed"
 )
 
@@ -63,9 +61,5 @@ func runClaim(
 		return fmt.Errorf("unexpected argument %q", flags.Arg(0))
 	}
 	handler := collector.Handler{Getenv: getenv, Log: stderr}
-	return command.Run(ctx, stdin, stdout, handler.Handle, command.Options{
-		SupportedProtocols: []string{sdk.ProtocolVersionV1Alpha1},
-		MaxRequestBytes:    1 << 20,
-		MaxResultBytes:     32 << 20,
-	})
+	return serveClaim(ctx, stdin, stdout, handler.HandleWithCursor, defaultRunnerOptions())
 }
