@@ -31,6 +31,31 @@ prefix `eshu_dp_vault_live_collector_` as declared only: the
 collector emits no metric under this prefix and holds no telemetry
 handle.
 
+## Scope cursor (skip unchanged scans)
+
+Vault has no ETag or `304`, so the collector decides "unchanged" from a
+content digest. The host injects its stored cursor as
+`config.host_scope_cursor`; the collector strips it before parsing the
+activation config, and a malformed or oversized value is ignored (a full scan
+runs, never a terminal failure).
+
+| Situation | Result | `cursor` object |
+|---|---|---|
+| No stored cursor, or any guard mismatch | `complete` with all facts | advance to the new digest, `full_at` set to now |
+| Clean scan, digest equals the stored `cursor_value`, guards match, `full_at` under 24 h | `unchanged`, zero facts | same digest, `full_at` kept |
+| Stored `full_at` 24 h old or older | `complete` with all facts | advance, `full_at` refreshed (backstop) |
+| Any coverage warning (denied, truncated, or unparsable family) | `complete` with all facts | `{"hold": true}`, stored cursor untouched |
+| `retryable` or `terminal` | failure result | none, ever |
+
+`cursor_value` is the existing share-safe `complete:<sha256>` content
+digest. The guards in `cursor.metadata` are `config_fingerprint` (a SHA-256
+of the effective non-secret target config and scope id; the token, the token
+env name, and the redaction key are never inputs), `digest_version`
+(`vault-live-cursor-v1`), and `full_at`. No URL, host name, secret path, or
+secret value appears in any cursor field. Each claim logs one closed
+`cursor_decision` line on stderr (`miss`, `advanced`, `unchanged`, `held`,
+`backstop_forced`, or `ignored_invalid`).
+
 ## Dependencies
 
 | Dependency | Version or contract | Where it's pinned |
@@ -39,4 +64,4 @@ handle.
 | `github.com/eshu-hq/eshu-sdk/factschema` | `v0.2.0` | [go.mod](../../go.mod) |
 | Host protocol | `collector-sdk/v1alpha1`, `process` adapter | [manifest.yaml](../../manifest.yaml) |
 | Eshu core compatibility | `>=0.0.5 <0.2.0` | [manifest.yaml](../../manifest.yaml) |
-| Producer identity | `dev.eshu.collector.vault-live`, version `0.1.1` | [manifest.yaml](../../manifest.yaml) |
+| Producer identity | `dev.eshu.collector.vault-live`, version `0.3.0` | [manifest.yaml](../../manifest.yaml) |

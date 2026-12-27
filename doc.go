@@ -14,6 +14,10 @@
 // source systems are rejected, the read-only token resolves from the
 // environment (never from the claim config), collection is per-family
 // resilient, and a partial scope emits a secrets_iam_coverage_warning fact.
+// The claim runner mirrors the SDK command runner and additionally honors the
+// host-owned scope cursor (config.host_scope_cursor): a clean scan whose
+// content digest matches the stored cursor returns an unchanged result with
+// zero facts, and a degraded scan holds the cursor (see cursor.go).
 // With the seed subcommand it writes its own binary and manifest into a
 // directory so an init container can install the component without a shell.
 //

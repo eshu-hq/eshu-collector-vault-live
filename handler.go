@@ -17,6 +17,8 @@ import (
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 	sdktransport "github.com/eshu-hq/eshu-sdk/collector/transport"
+
+	"github.com/eshu-hq/eshu-collector-vault-live/internal/scopecursor"
 )
 
 // defaultRetryAfterSeconds bounds the host backoff when upstream gives no
@@ -89,21 +91,53 @@ func (h Handler) newCollector(config SourceConfig) (*Collector, error) {
 // Handle collects the Vault target named by the claim and returns the SDK
 // result the host validates and commits. It never returns facts together with
 // a failure state, never lets a credential into a result, and echoes the
-// claim unchanged so the host's identity check passes.
+// claim unchanged so the host's identity check passes. Handle ignores any
+// host scope cursor: it always runs the full scan and emits no cursor. The
+// binary serves claims through HandleWithCursor.
 func (h Handler) Handle(ctx context.Context, request sdk.Request) (sdk.Result, error) {
+	result, _, err := h.handle(ctx, request, false)
+	return result, err
+}
+
+// HandleWithCursor is Handle plus the host-owned scope cursor. It extracts
+// and strips Config["host_scope_cursor"] (malformed state fails open to a full
+// scan, never terminal), then returns the optional cursor update to emit
+// beside the result: an advance or an unchanged preserve for a clean scan,
+// hold for a degraded one, and nil for a retryable or terminal result.
+func (h Handler) HandleWithCursor(
+	ctx context.Context,
+	request sdk.Request,
+) (sdk.Result, *scopecursor.Update, error) {
+	return h.handle(ctx, request, true)
+}
+
+func (h Handler) handle(
+	ctx context.Context,
+	request sdk.Request,
+	cursorEnabled bool,
+) (sdk.Result, *scopecursor.Update, error) {
 	started := h.now()
 	claim := request.Claim
 	if strings.TrimSpace(claim.CollectorKind) != CollectorKind {
-		return sdk.Result{}, fmt.Errorf("claim.collector_kind %q is not %q", claim.CollectorKind, CollectorKind)
+		return sdk.Result{}, nil, fmt.Errorf("claim.collector_kind %q is not %q", claim.CollectorKind, CollectorKind)
 	}
 	if sourceSystem := strings.TrimSpace(claim.SourceSystem); sourceSystem != "" && sourceSystem != CollectorKind {
-		return sdk.Result{}, fmt.Errorf("claim.source_system %q is not %q", claim.SourceSystem, CollectorKind)
+		return sdk.Result{}, nil, fmt.Errorf("claim.source_system %q is not %q", claim.SourceSystem, CollectorKind)
 	}
 	fence, err := parseFencingToken(claim.FencingToken)
 	if err != nil {
-		return sdk.Result{}, err
+		return sdk.Result{}, nil, err
 	}
-	settings, err := ParseSettings(request.Config, h.getenv)
+	// The host cursor key is stripped before strict config parsing in every
+	// mode. Malformed injected state is a safe miss, never a terminal config
+	// failure; only the cursor-enabled path acts on or reports it.
+	cursorState, cursorFound, config, invalidReason := scopecursor.ExtractFromConfig(request.Config)
+	if !cursorEnabled {
+		cursorFound = false
+	} else if invalidReason != "" {
+		scopecursor.LogDecision(h.Log, scopecursor.DecisionIgnoredInvalid, invalidReason)
+	}
+	settings, err := ParseSettings(config, h.getenv)
 	if err != nil {
 		// Parse errors name config keys only and never quote a configured
 		// value, so they are safe for the diagnostic log line.
@@ -111,7 +145,7 @@ func (h Handler) Handle(ctx context.Context, request sdk.Request) (sdk.Result, e
 			"event": "config_failure", "scope": claim.Scope.ID,
 			"generation": claim.GenerationID, "class": FailureInvalidConfig,
 		})
-		return terminalResult(claim, started, failureStatus(FailureInvalidConfig, 0, elapsedMS(started, h.now()))), nil
+		return terminalResult(claim, started, failureStatus(FailureInvalidConfig, 0, elapsedMS(started, h.now()))), nil, nil
 	}
 	collector, err := h.newCollector(settings.Source)
 	if err != nil {
@@ -119,7 +153,7 @@ func (h Handler) Handle(ctx context.Context, request sdk.Request) (sdk.Result, e
 			"event": "config_failure", "scope": claim.Scope.ID,
 			"generation": claim.GenerationID, "class": FailureInvalidConfig,
 		})
-		return terminalResult(claim, started, failureStatus(FailureInvalidConfig, 0, elapsedMS(started, h.now()))), nil
+		return terminalResult(claim, started, failureStatus(FailureInvalidConfig, 0, elapsedMS(started, h.now()))), nil, nil
 	}
 	target, err := collector.ResolveTarget(claim.Scope.ID)
 	if err != nil {
@@ -131,7 +165,7 @@ func (h Handler) Handle(ctx context.Context, request sdk.Request) (sdk.Result, e
 			claim,
 			started,
 			failureStatus(FailureUnknownScope, defaultRetryAfterSeconds, elapsedMS(started, h.now())),
-		), nil
+		), nil, nil
 	}
 	boundary := Boundary{
 		ScopeID:             target.ScopeID,
@@ -143,7 +177,7 @@ func (h Handler) Handle(ctx context.Context, request sdk.Request) (sdk.Result, e
 	}
 	facts, observedAt, err := collector.Collect(ctx, target, boundary)
 	if err != nil {
-		return h.failureResult(claim, started, target, err), nil
+		return h.failureResult(claim, started, target, err), nil, nil
 	}
 	if observedAt.IsZero() {
 		observedAt = h.now()
@@ -155,7 +189,7 @@ func (h Handler) Handle(ctx context.Context, request sdk.Request) (sdk.Result, e
 		"generation": claim.GenerationID, "facts": len(facts), "latency_ms": latency,
 		"freshness": freshnessHint,
 	})
-	return sdk.Result{
+	result := sdk.Result{
 		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
 		State:           sdk.ResultComplete,
 		Claim:           claim,
@@ -170,7 +204,16 @@ func (h Handler) Handle(ctx context.Context, request sdk.Request) (sdk.Result, e
 			FactCount:       len(facts),
 			SourceLatencyMS: latency,
 		}},
-	}, nil
+	}
+	if !cursorEnabled {
+		return result, nil, nil
+	}
+	result, update, decision := planCursor(result, cursorState, cursorFound, cursorPlan{
+		fingerprint: configFingerprint(target, settings.Source.CollectorInstanceID, claim.SourceSystem),
+		now:         started,
+	})
+	scopecursor.LogDecision(h.Log, decision, "")
+	return result, update, nil
 }
 
 // parseFencingToken validates the claim fencing token before any client call:
