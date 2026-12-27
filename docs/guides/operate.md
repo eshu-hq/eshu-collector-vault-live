@@ -63,5 +63,5 @@ secret value appears in any cursor field. Each claim logs one closed
 | `github.com/eshu-hq/eshu-sdk/collector` | `v0.3.0` | [go.mod](../../go.mod) |
 | `github.com/eshu-hq/eshu-sdk/factschema` | `v0.2.0` | [go.mod](../../go.mod) |
 | Host protocol | `collector-sdk/v1alpha1`, `process` adapter | [manifest.yaml](../../manifest.yaml) |
-| Eshu core compatibility | `>=0.0.5 <0.2.0` | [manifest.yaml](../../manifest.yaml) |
+| Eshu core compatibility | `>=0.1.1 <0.2.0` | [manifest.yaml](../../manifest.yaml) |
 | Producer identity | `dev.eshu.collector.vault-live`, version `0.3.0` | [manifest.yaml](../../manifest.yaml) |
