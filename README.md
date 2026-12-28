@@ -37,9 +37,9 @@ role names, and which KV paths exist.
 
 The host runs one claim per process invocation.
 With no arguments (or `--sdk-stdio`) the binary reads one
-`collector-sdk/v1alpha1` request from stdin and writes one result
-to stdout. The host owns claims and commits; this binary never
-commits facts itself.
+`collector-sdk/v1alpha1` request from stdin and writes one result to
+stdout. The host owns claims and commits; this binary never commits
+facts itself.
 
 ## Required permissions and least-privilege Vault policy
 
@@ -47,6 +47,16 @@ Provide a short-lived, read-only Vault token via the environment
 variable named by `token_env` (never inline in config). The client
 issues only `GET` and `LIST` metadata requests and never reads
 secret data-plane paths or writes to Vault.
+
+```mermaid
+flowchart LR
+    Env["token_env"] --> C["Collector"]
+    C -->|"GET sys/auth (root probe)"| Auth{"200 OK?"}
+    Auth -->|"401/403"| Fail["auth_denied (terminal)"]
+    Auth -->|"yes"| Meta["Read metadata families"]
+    Meta -->|"403 on family"| Warn["coverage_warning"]
+    Meta -->|"ok"| Out["Emit facts"]
+```
 
 Minimum policy scoped to the metadata endpoints the client reads
 (replace `<mount>` placeholders with the mounts you want to collect):
@@ -97,31 +107,29 @@ path "sys/namespaces" { capabilities = ["list"] }
   (`permission_denied`) and continues, so you can restrict the policy
   to a subset of mounts or families.
 
-See [Configuration](docs/reference/configuration.md#credentials-and-least-privilege)
+See [Deployment and Configuration](docs/deployment.md#credentials-and-least-privilege)
 for token handling, redaction (`ESHU_VAULT_LIVE_REDACTION_KEY`), and
 target options.
 
 ## Documentation
 
-Start at the [docs index](docs/README.md) for this collector, or go
-back to the [central Eshu documentation](https://github.com/eshu-hq/eshu/blob/main/docs/public/index.md)
-for platform architecture, deployment, and query guides. Shortcuts
-people use most:
+Start at [docs/deployment.md](docs/deployment.md) for everything in one
+place, or go back to the
+[central Eshu documentation](https://github.com/eshu-hq/eshu/blob/main/docs/public/index.md)
+for platform architecture, deployment, and query guides.
 
 | Page | What you'll find there |
 |---|---|
-| [Getting started](docs/getting-started/README.md) | Run it once, see facts come back |
+| [Deployment guide](docs/deployment.md) | Quickstart, install, config, facts, scope cursor, troubleshooting, and release |
 | [Example config](config.example.yaml) | Sanitized activation config matching `ParseSettings` |
-| [Configuration](docs/reference/configuration.md) | Every config field, credentials, and the claim budget |
-| [Facts](docs/reference/facts.md) | The fact kinds it emits, mirroring the manifest |
-| [Diagrams](docs/diagrams/README.md) | Every diagram, with captions and text versions |
+| [Contributing](CONTRIBUTING.md) | Local `make ci` checks, CI lanes, and repo rules |
 
 ## Related repos
 
 - [eshu](https://github.com/eshu-hq/eshu), Eshu core
 - [eshu-sdk](https://github.com/eshu-hq/eshu-sdk), collector and fact-schema contracts
 - [eshu-deploy](https://github.com/eshu-hq/eshu-deploy), deployment charts and activations
-- [Central Eshu docs](https://github.com/eshu-hq/eshu/blob/main/docs/public/index.md), [Start Here](https://github.com/eshu-hq/eshu/blob/main/docs/public/start-here.md), [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md), and the 31-repo [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md).
+- [Central Eshu docs](https://github.com/eshu-hq/eshu/blob/main/docs/public/index.md), [Start Here](https://github.com/eshu-hq/eshu/blob/main/docs/public/start-here.md), [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md), and the [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md).
 
 ## Development
 

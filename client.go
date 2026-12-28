@@ -32,6 +32,7 @@ type vaultAuthError struct {
 	statusCode int
 }
 
+// Error returns a sanitized authentication failure message.
 func (e vaultAuthError) Error() string {
 	return fmt.Sprintf("vault: authentication failed (%s)", http.StatusText(e.statusCode))
 }
