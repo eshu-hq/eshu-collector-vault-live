@@ -37,11 +37,9 @@ role names, and which KV paths exist.
 
 The host runs one claim per process invocation.
 With no arguments (or `--sdk-stdio`) the binary reads one
-`collector-sdk/v1alpha1`, `v1alpha2`, or `v1alpha3` request from stdin
-and writes one result to stdout. `v1alpha3` carries optional scope
-cursor updates (`host_scope_cursor` in / `cursor` out) so unchanged
-Vault snapshots skip redundant fact emission. The host owns claims and
-commits; this binary never commits facts itself.
+`collector-sdk/v1alpha1` request from stdin and writes one result to
+stdout. The host owns claims and commits; this binary never commits
+facts itself.
 
 ## Required permissions and least-privilege Vault policy
 

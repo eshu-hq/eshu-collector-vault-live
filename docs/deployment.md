@@ -6,9 +6,8 @@ for a complete, sanitized example that passes `ParseSettings` validation.
 
 ## Quickstart
 
-The host runs one *claim* per process invocation: one `collector-sdk/v1alpha1`,
-`v1alpha2`, or `v1alpha3` request on stdin, and one result full of typed
-*facts* on stdout.
+The host runs one *claim* per process invocation: one `collector-sdk/v1alpha1`
+request on stdin, and one result full of typed *facts* on stdout.
 
 ```bash
 go run ./cmd/collector --sdk-stdio < request.json > result.json
@@ -217,7 +216,7 @@ malformed.
 |---|---|---|
 | `github.com/eshu-hq/eshu-sdk/collector` | `v0.3.0` | [go.mod](../go.mod) |
 | `github.com/eshu-hq/eshu-sdk/factschema` | `v0.2.0` | [go.mod](../go.mod) |
-| Host protocol | `collector-sdk/v1alpha1`, `v1alpha2`, `v1alpha3` (`process`) | [manifest.yaml](../manifest.yaml), `cmd/collector/runner.go` |
+| Host protocol | `collector-sdk/v1alpha1` (`process`) | [manifest.yaml](../manifest.yaml), `cmd/collector/runner.go` |
 | Eshu core compatibility | `>=0.1.1 <0.2.0` | [manifest.yaml](../manifest.yaml) |
 | Producer identity | `dev.eshu.collector.vault-live`, version `0.3.0` | [manifest.yaml](../manifest.yaml) |
 
