@@ -255,8 +255,10 @@ type configValidationError struct {
 	err error
 }
 
+// Error returns the underlying configuration validation error text.
 func (e configValidationError) Error() string { return e.err.Error() }
 
+// Unwrap returns the underlying configuration validation error.
 func (e configValidationError) Unwrap() error { return e.err }
 
 func sourceErrorClass(err error) string {
@@ -306,12 +308,16 @@ type sourceFailure struct {
 	terminal bool
 }
 
+// Error returns the underlying source failure message.
 func (e sourceFailure) Error() string { return e.err.Error() }
 
+// Unwrap returns the wrapped source error.
 func (e sourceFailure) Unwrap() error { return e.err }
 
+// FailureClass returns the bounded failure classification for this error.
 func (e sourceFailure) FailureClass() string { return e.class }
 
+// TerminalFailure reports whether retrying this failure cannot succeed.
 func (e sourceFailure) TerminalFailure() bool { return e.terminal }
 
 func responseStatusCode(err error) int {

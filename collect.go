@@ -53,7 +53,7 @@ func (c *Collector) Collect(
 	// source_uri is configured so the host-required SourceRef URI is never
 	// blank.
 	uri := sanitizeVaultSourceURI(firstNonBlank(target.SourceURI, target.Address))
-	run := &collectRun{ctx: ctx, target: target, gapSeen: map[string]struct{}{}}
+	run := &collectRun{target: target, gapSeen: map[string]struct{}{}}
 	// Facts and join keys use the canonical namespace so a "root" target
 	// emits root semantics; the scope id keeps the configured spelling.
 	rootCtx := EnvelopeContext{
@@ -68,11 +68,11 @@ func (c *Collector) Collect(
 		SourceSystem:        boundary.SourceSystem,
 		Key:                 c.key,
 	}
-	if err := run.collectNamespace(client, rootCtx, true); err != nil {
+	if err := run.collectNamespace(ctx, client, rootCtx, true); err != nil {
 		return nil, time.Time{}, err
 	}
 	if target.DiscoverNamespaces {
-		if err := run.discoverNamespaces(client, rootCtx, 0); err != nil {
+		if err := run.discoverNamespaces(ctx, client, rootCtx, 0); err != nil {
 			return nil, time.Time{}, err
 		}
 	}
@@ -95,7 +95,6 @@ type coverageGap struct {
 
 // collectRun accumulates one claim's facts and coverage gaps.
 type collectRun struct {
-	ctx            context.Context
 	target         TargetConfig
 	facts          []sdk.Fact
 	gaps           []coverageGap
@@ -114,9 +113,9 @@ func (r *collectRun) addGap(vaultCtx EnvelopeContext, family, class string) {
 
 // absorb turns a family list error into a coverage gap, or returns it when
 // it must fail the claim (context cancellation, or a fatal class).
-func (r *collectRun) absorb(vaultCtx EnvelopeContext, family string, err error) error {
-	if r.ctx.Err() != nil {
-		return fmt.Errorf("list vault %s: %w", family, r.ctx.Err())
+func (r *collectRun) absorb(ctx context.Context, vaultCtx EnvelopeContext, family string, err error) error {
+	if ctx.Err() != nil {
+		return fmt.Errorf("list vault %s: %w", family, ctx.Err())
 	}
 	class, fatal := familyErrorClass(err)
 	if fatal {
@@ -135,31 +134,31 @@ func emit[T any](r *collectRun, family string, items []T, build func(T) (sdk.Fac
 
 // collectNamespace collects every family inside one namespace. root marks the
 // target namespace, whose sys/auth read is the root auth probe.
-func (r *collectRun) collectNamespace(client Client, vaultCtx EnvelopeContext, root bool) error {
-	if err := r.collectAuth(client, vaultCtx, root); err != nil {
+func (r *collectRun) collectNamespace(ctx context.Context, client Client, vaultCtx EnvelopeContext, root bool) error {
+	if err := r.collectAuth(ctx, client, vaultCtx, root); err != nil {
 		return err
 	}
-	if err := r.collectPolicies(client, vaultCtx); err != nil {
+	if err := r.collectPolicies(ctx, client, vaultCtx); err != nil {
 		return err
 	}
-	if err := r.collectIdentity(client, vaultCtx); err != nil {
+	if err := r.collectIdentity(ctx, client, vaultCtx); err != nil {
 		return err
 	}
-	return r.collectEngines(client, vaultCtx)
+	return r.collectEngines(ctx, client, vaultCtx)
 }
 
-func (r *collectRun) collectAuth(client Client, vaultCtx EnvelopeContext, root bool) error {
-	mounts, err := client.ListAuthMounts(r.ctx)
+func (r *collectRun) collectAuth(ctx context.Context, client Client, vaultCtx EnvelopeContext, root bool) error {
+	mounts, err := client.ListAuthMounts(ctx)
 	if err != nil {
-		if root && r.ctx.Err() == nil && isRootAuthDenied(err) {
+		if root && ctx.Err() == nil && isRootAuthDenied(err) {
 			return fmt.Errorf("vault root probe sys/auth: %w", err)
 		}
-		if root && r.ctx.Err() == nil && errors.Is(err, errNamespaceNotFound) {
+		if root && ctx.Err() == nil && errors.Is(err, errNamespaceNotFound) {
 			// The configured target namespace does not exist: retrying the
 			// same config cannot succeed, and an empty generation would hide it.
 			return configValidationError{err: fmt.Errorf("vault root probe sys/auth: target %w", err)}
 		}
-		if aerr := r.absorb(vaultCtx, vaultFamilyAuthMounts, err); aerr != nil {
+		if aerr := r.absorb(ctx, vaultCtx, vaultFamilyAuthMounts, err); aerr != nil {
 			return aerr
 		}
 		// Roles hang off the mount list, so they are missing for the same
@@ -174,9 +173,9 @@ func (r *collectRun) collectAuth(client Client, vaultCtx EnvelopeContext, root b
 		return err
 	}
 	for _, mount := range mounts {
-		roles, err := client.ListAuthRoles(r.ctx, mount)
+		roles, err := client.ListAuthRoles(ctx, mount)
 		if err != nil {
-			if aerr := r.absorb(vaultCtx, vaultFamilyAuthRoles, err); aerr != nil {
+			if aerr := r.absorb(ctx, vaultCtx, vaultFamilyAuthRoles, err); aerr != nil {
 				return aerr
 			}
 			continue
@@ -208,10 +207,10 @@ func (r *collectRun) kubernetesClusterID(mountPath string) string {
 	return strings.TrimSpace(r.target.KubernetesClusterID)
 }
 
-func (r *collectRun) collectPolicies(client Client, vaultCtx EnvelopeContext) error {
-	policies, err := client.ListACLPolicies(r.ctx)
+func (r *collectRun) collectPolicies(ctx context.Context, client Client, vaultCtx EnvelopeContext) error {
+	policies, err := client.ListACLPolicies(ctx)
 	if err != nil {
-		return r.absorb(vaultCtx, vaultFamilyACLPolicies, err)
+		return r.absorb(ctx, vaultCtx, vaultFamilyACLPolicies, err)
 	}
 	for _, policy := range policies {
 		if policy.ParseFailed {
@@ -223,9 +222,9 @@ func (r *collectRun) collectPolicies(client Client, vaultCtx EnvelopeContext) er
 	})
 }
 
-func (r *collectRun) collectIdentity(client Client, vaultCtx EnvelopeContext) error {
-	if entities, err := client.ListIdentityEntities(r.ctx); err != nil {
-		if aerr := r.absorb(vaultCtx, vaultFamilyIdentityEntities, err); aerr != nil {
+func (r *collectRun) collectIdentity(ctx context.Context, client Client, vaultCtx EnvelopeContext) error {
+	if entities, err := client.ListIdentityEntities(ctx); err != nil {
+		if aerr := r.absorb(ctx, vaultCtx, vaultFamilyIdentityEntities, err); aerr != nil {
 			return aerr
 		}
 	} else if err := emit(r, vaultFamilyIdentityEntities, entities, func(e IdentityEntity) (sdk.Fact, error) {
@@ -233,8 +232,8 @@ func (r *collectRun) collectIdentity(client Client, vaultCtx EnvelopeContext) er
 	}); err != nil {
 		return err
 	}
-	if aliases, err := client.ListIdentityAliases(r.ctx); err != nil {
-		if aerr := r.absorb(vaultCtx, vaultFamilyIdentityAliases, err); aerr != nil {
+	if aliases, err := client.ListIdentityAliases(ctx); err != nil {
+		if aerr := r.absorb(ctx, vaultCtx, vaultFamilyIdentityAliases, err); aerr != nil {
 			return aerr
 		}
 	} else if err := emit(r, vaultFamilyIdentityAliases, aliases, func(a IdentityAlias) (sdk.Fact, error) {
@@ -242,19 +241,19 @@ func (r *collectRun) collectIdentity(client Client, vaultCtx EnvelopeContext) er
 	}); err != nil {
 		return err
 	}
-	groups, err := client.ListIdentityGroups(r.ctx)
+	groups, err := client.ListIdentityGroups(ctx)
 	if err != nil {
-		return r.absorb(vaultCtx, vaultFamilyIdentityGroups, err)
+		return r.absorb(ctx, vaultCtx, vaultFamilyIdentityGroups, err)
 	}
 	return emit(r, vaultFamilyIdentityGroups, groups, func(g IdentityGroup) (sdk.Fact, error) {
 		return NewIdentityGroupFact(vaultCtx, g, "")
 	})
 }
 
-func (r *collectRun) collectEngines(client Client, vaultCtx EnvelopeContext) error {
-	engines, err := client.ListSecretEngineMounts(r.ctx)
+func (r *collectRun) collectEngines(ctx context.Context, client Client, vaultCtx EnvelopeContext) error {
+	engines, err := client.ListSecretEngineMounts(ctx)
 	if err != nil {
-		if aerr := r.absorb(vaultCtx, vaultFamilySecretEngineMounts, err); aerr != nil {
+		if aerr := r.absorb(ctx, vaultCtx, vaultFamilySecretEngineMounts, err); aerr != nil {
 			return aerr
 		}
 		// KV walks hang off the mount list, so they are missing for the same
@@ -264,9 +263,9 @@ func (r *collectRun) collectEngines(client Client, vaultCtx EnvelopeContext) err
 		return nil
 	}
 	for i := range engines {
-		names, err := client.ListEngineRoleNames(r.ctx, engines[i])
+		names, err := client.ListEngineRoleNames(ctx, engines[i])
 		if err != nil {
-			if aerr := r.absorb(vaultCtx, vaultFamilySecretEngineMounts, err); aerr != nil {
+			if aerr := r.absorb(ctx, vaultCtx, vaultFamilySecretEngineMounts, err); aerr != nil {
 				return aerr
 			}
 			continue
@@ -286,9 +285,9 @@ func (r *collectRun) collectEngines(client Client, vaultCtx EnvelopeContext) err
 	// The client decides which mounts are KV v2 (others return an empty
 	// listing without a request).
 	for _, engine := range engines {
-		listing, err := client.ListKVMetadata(r.ctx, engine)
+		listing, err := client.ListKVMetadata(ctx, engine)
 		if err != nil {
-			if aerr := r.absorb(vaultCtx, vaultFamilyKVMetadata, err); aerr != nil {
+			if aerr := r.absorb(ctx, vaultCtx, vaultFamilyKVMetadata, err); aerr != nil {
 				return aerr
 			}
 			continue
@@ -310,10 +309,10 @@ func (r *collectRun) collectEngines(client Client, vaultCtx EnvelopeContext) err
 // total count are bounded; reaching either bound records an explicit
 // truncation gap. A server without namespace support, or a token that may not
 // list them, degrades to a namespaces coverage gap.
-func (r *collectRun) discoverNamespaces(client Client, vaultCtx EnvelopeContext, depth int) error {
-	keys, err := client.ListNamespaces(r.ctx)
+func (r *collectRun) discoverNamespaces(ctx context.Context, client Client, vaultCtx EnvelopeContext, depth int) error {
+	keys, err := client.ListNamespaces(ctx)
 	if err != nil {
-		return r.absorb(vaultCtx, vaultFamilyNamespaces, err)
+		return r.absorb(ctx, vaultCtx, vaultFamilyNamespaces, err)
 	}
 	if len(keys) > 0 && depth >= namespaceMaxDepth {
 		r.addGap(vaultCtx, vaultFamilyNamespaces, gapTruncatedRecursionDepth)
@@ -334,10 +333,10 @@ func (r *collectRun) discoverNamespaces(client Client, vaultCtx EnvelopeContext,
 		childCtx := vaultCtx
 		childCtx.Namespace = joinNamespace(vaultCtx.Namespace, name)
 		childClient := client.WithNamespace(childCtx.Namespace)
-		if err := r.collectNamespace(childClient, childCtx, false); err != nil {
+		if err := r.collectNamespace(ctx, childClient, childCtx, false); err != nil {
 			return err
 		}
-		if err := r.discoverNamespaces(childClient, childCtx, depth+1); err != nil {
+		if err := r.discoverNamespaces(ctx, childClient, childCtx, depth+1); err != nil {
 			return err
 		}
 	}

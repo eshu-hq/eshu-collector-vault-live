@@ -82,8 +82,10 @@ type vaultMappingError struct {
 	err error
 }
 
+// Error returns the underlying fact-mapping error text.
 func (e vaultMappingError) Error() string { return e.err.Error() }
 
+// Unwrap returns the wrapped fact-mapping error.
 func (e vaultMappingError) Unwrap() error { return e.err }
 
 // collectInto builds one fact per item via build and appends it to dst,
