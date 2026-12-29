@@ -16,6 +16,9 @@ const (
 	// ComponentID is the manifest identity of this collector. Keep it in sync
 	// with metadata.id in manifest.yaml.
 	ComponentID = "dev.eshu.collector.vault-live"
+	// ComponentVersion is the manifest version of this collector. Keep it in
+	// sync with metadata.version in manifest.yaml.
+	ComponentVersion = "0.3.0"
 	// CollectorKind is the durable collector family name for live Vault
 	// metadata facts.
 	CollectorKind = runtime.CollectorKind
@@ -23,8 +26,7 @@ const (
 	// not name one. Hosted claims carry the activation's source system.
 	SourceSystem = runtime.CollectorKind
 	// MetricsPrefix is the component-owned metric prefix the manifest declares.
-	// Nothing in this repository emits a metric under it: the collector is a
-	// stateless claim servant with no OTLP handle.
+	// Collector metrics are emitted under this prefix via Result.Telemetry.
 	MetricsPrefix = "eshu_dp_vault_live_collector_"
 	// SchemaVersion is the schema version of every emitted vault fact.
 	SchemaVersion = document.VaultLiveSchemaVersionV1

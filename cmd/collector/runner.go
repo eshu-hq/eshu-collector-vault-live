@@ -14,6 +14,7 @@ import (
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 
+	collector "github.com/eshu-hq/eshu-collector-vault-live"
 	"github.com/eshu-hq/eshu-collector-vault-live/internal/scopecursor"
 )
 
@@ -29,11 +30,13 @@ const (
 // nil writes a result byte-identical to the SDK command runner's output.
 type claimHandler func(context.Context, sdk.Request) (sdk.Result, *scopecursor.Update, error)
 
-// runnerOptions sets the admitted SDK protocols and encoded byte budgets.
+// runnerOptions sets the admitted SDK protocols, encoded byte budgets, and
+// optional OTEL telemetry bootstrap.
 type runnerOptions struct {
 	supportedProtocols []string
 	maxRequestBytes    int64
 	maxResultBytes     int64
+	telemetry          *telemetryOptions
 }
 
 func defaultRunnerOptions() runnerOptions {
@@ -42,6 +45,17 @@ func defaultRunnerOptions() runnerOptions {
 		maxRequestBytes:    maxRequestBytes,
 		maxResultBytes:     maxResultBytes,
 	}
+}
+
+func claimRunnerOptions(stderr io.Writer, getenv func(string) string) runnerOptions {
+	opts := defaultRunnerOptions()
+	opts.telemetry = &telemetryOptions{
+		serviceName:    collector.ServiceName,
+		serviceVersion: collector.ComponentVersion,
+		logWriter:      stderr,
+		getenv:         getenv,
+	}
+	return opts
 }
 
 // serveClaim is eshu-sdk/collector/command.Run with one addition: the result
@@ -111,12 +125,20 @@ func serveClaim(
 	if callCtx.Err() != nil {
 		return errors.New("command canceled")
 	}
+	var session *telemetrySession
+	if opts.telemetry != nil {
+		callCtx, session = startTelemetrySession(callCtx, opts.telemetry, *request)
+		defer session.shutdown(callCtx)
+	}
 	result, update, err := handle(callCtx, *request)
 	if err != nil {
 		return errors.New("command handler failed")
 	}
 	if callCtx.Err() != nil {
 		return errors.New("command canceled")
+	}
+	if session != nil {
+		result.Telemetry = session.collect(callCtx)
 	}
 	encoded, err := scopecursor.MarshalResult(result, update)
 	if err != nil {
@@ -126,7 +148,22 @@ func serveClaim(
 	// the host reads, as the SDK runner's staged encoder buffer does.
 	staged := append(encoded, '\n')
 	if int64(len(staged)) > opts.maxResultBytes {
-		return errors.New("command result limit exceeded")
+		if result.Telemetry != nil {
+			// Drop telemetry before failing the claim so facts survive when
+			// telemetry pushes the encoded result over the wire budget.
+			result.Telemetry = nil
+			if session != nil {
+				session.logDropped(callCtx, "result_budget_exceeded")
+			}
+			encoded, err = scopecursor.MarshalResult(result, update)
+			if err != nil {
+				return errors.New("command encode failed")
+			}
+			staged = append(encoded, '\n')
+		}
+		if int64(len(staged)) > opts.maxResultBytes {
+			return errors.New("command result limit exceeded")
+		}
 	}
 	if callCtx.Err() != nil {
 		return errors.New("command canceled")

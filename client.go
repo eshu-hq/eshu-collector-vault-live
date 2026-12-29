@@ -17,6 +17,8 @@ import (
 	"time"
 
 	sdktransport "github.com/eshu-hq/eshu-sdk/collector/transport"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 )
 
 // vaultHTTPTimeout bounds one Vault metadata read.
@@ -151,8 +153,27 @@ func (a *httpAdapter) doRequest(ctx context.Context, path string, list bool, out
 // Vault LIST response cannot redirect the adapter to a secret-value or
 // credential endpoint through percent-encoding.
 func (a *httpAdapter) do(ctx context.Context, path string, list bool, out any) (vaultResponse, error) {
+	tel := telemetryFromContext(ctx)
+	start := time.Now()
+	ctx, span := tel.StartAPIRequestSpan(ctx, list)
+	statusClass := apiStatus2xx
+	spanErr := false
+	defer func() {
+		tel.RecordAPIRequest(ctx, list, statusClass, time.Since(start))
+		boundedStatus := allowAPIStatusClass(statusClass)
+		span.SetAttributes(attribute.String("vault_live.status_class", boundedStatus))
+		if spanErr {
+			span.SetStatus(codes.Error, boundedStatus)
+		} else {
+			span.SetStatus(codes.Ok, "")
+		}
+		span.End()
+	}()
+
 	clean := strings.TrimLeft(path, "/")
 	if err := guardRequestPath(clean); err != nil {
+		statusClass = apiStatusRefused
+		spanErr = true
 		return vaultResponse{}, err
 	}
 	endpoint := a.address + "/v1/" + clean
@@ -161,6 +182,8 @@ func (a *httpAdapter) do(ctx context.Context, path string, list bool, out any) (
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
+		statusClass = apiStatusTransportError
+		spanErr = true
 		return vaultResponse{}, vaultTransportError("build request", err)
 	}
 	req.Header.Set("X-Vault-Token", a.token)
@@ -169,23 +192,36 @@ func (a *httpAdapter) do(ctx context.Context, path string, list bool, out any) (
 	}
 	resp, err := a.httpClient.Do(req)
 	if err != nil {
+		statusClass = apiStatusTransportError
+		spanErr = true
 		return vaultResponse{}, vaultTransportError("request", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
 	case http.StatusOK:
 	case http.StatusNotFound:
+		statusClass = apiStatus404
 		vaultErrors := notFoundErrors(resp.Body)
 		if namesMissingNamespace(vaultErrors) {
+			spanErr = true
 			return vaultResponse{}, errNamespaceNotFound
 		}
 		return vaultResponse{unsupported: len(vaultErrors) > 0}, nil
-	case http.StatusUnauthorized, http.StatusForbidden:
+	case http.StatusUnauthorized:
+		statusClass = apiStatus401
+		spanErr = true
+		return vaultResponse{}, vaultAuthError{statusCode: resp.StatusCode}
+	case http.StatusForbidden:
+		statusClass = apiStatus403
+		spanErr = true
 		return vaultResponse{}, vaultAuthError{statusCode: resp.StatusCode}
 	default:
+		spanErr = true
 		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+			statusClass = apiStatus3xx
 			return vaultResponse{}, errRedirectRefused
 		}
+		statusClass = httpStatusClass(resp.StatusCode)
 		return vaultResponse{}, sdktransport.HTTPError{
 			Provider:   "vault",
 			StatusCode: resp.StatusCode,
@@ -195,17 +231,36 @@ func (a *httpAdapter) do(ctx context.Context, path string, list bool, out any) (
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, vaultMaxResponseBytes+1))
 	if err != nil {
+		statusClass = apiStatusTransportError
+		spanErr = true
 		return vaultResponse{}, vaultTransportError("read body", err)
 	}
 	if len(body) > vaultMaxResponseBytes {
+		statusClass = apiStatusTooLarge
+		spanErr = true
 		return vaultResponse{}, errResponseTooLarge
 	}
 	if out != nil {
 		if err := json.Unmarshal(body, out); err != nil {
+			statusClass = apiStatusMalformed
+			spanErr = true
 			return vaultResponse{}, errMalformedResponse
 		}
 	}
 	return vaultResponse{found: true}, nil
+}
+
+func httpStatusClass(code int) string {
+	switch {
+	case code == http.StatusTooManyRequests:
+		return apiStatus429
+	case code >= 400 && code < 500:
+		return apiStatus4xx
+	case code >= 500:
+		return apiStatus5xx
+	default:
+		return apiStatusTransportError
+	}
 }
 
 // notFoundErrors returns the Vault "errors" list of a 404 body, or nil.

@@ -79,6 +79,6 @@ spec:
       sourceConfidence:
         - reported
   telemetry:
-    # Declared only: the collector emits no metric under this prefix. See
-    # docs/deployment.md.
+    # Metric prefix for collector-owned metrics emitted in Result.Telemetry.
+    # See docs/reference/telemetry.md.
     metricsPrefix: eshu_dp_vault_live_collector_

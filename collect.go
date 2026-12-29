@@ -52,7 +52,11 @@ func (c *Collector) Collect(
 	// SourceRef. The target address backs the source URI when no explicit
 	// source_uri is configured so the host-required SourceRef URI is never
 	// blank.
-	uri := sanitizeVaultSourceURI(firstNonBlank(target.SourceURI, target.Address))
+	tel := telemetryFromContext(ctx)
+	uri, redactedClasses := sanitizeVaultSourceURIWithClasses(firstNonBlank(target.SourceURI, target.Address))
+	for _, fieldClass := range redactedClasses {
+		tel.RecordSourceRedaction(ctx, fieldClass)
+	}
 	run := &collectRun{target: target, gapSeen: map[string]struct{}{}}
 	// Facts and join keys use the canonical namespace so a "root" target
 	// emits root semantics; the scope id keeps the configured spelling.
@@ -81,6 +85,7 @@ func (c *Collector) Collect(
 		if werr != nil {
 			return nil, time.Time{}, vaultMappingError{err: fmt.Errorf("build vault %s coverage warning: %w", gap.family, werr)}
 		}
+		tel.RecordCoverageWarning(ctx, gap.family, gap.class)
 		run.facts = append(run.facts, warning)
 	}
 	return run.facts, boundary.ObservedAt, nil
