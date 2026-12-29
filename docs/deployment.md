@@ -158,16 +158,32 @@ target namespace fails as non-retryable.
 
 ## Operations and scope cursor
 
-Each served claim writes one bounded JSON diagnostic line to stderr with
-`event` (`complete`, `failure`, `config_failure`, or `unknown_scope`), `scope`,
-`generation`, and `latency_ms` (never tokens, addresses, raw paths, or upstream
-bodies).
+Each served claim writes canonical trace-correlated JSON `slog` records to
+`stderr` only (never `stdout`) with base service fields (`timestamp`,
+`severity_text`, `message`, `service_name`, `service_namespace`, `component`,
+`runtime_role`, plus `trace_id`, `span_id`, and `severity_number` when a span
+is active) and bounded domain keys:
+
+- `event: "complete"`: `scope`, `generation`, `facts`, `latency_ms`, `freshness`
+- `event: "failure"`: `scope`, `generation`, `class`, `http_status`, `latency_ms`, `result`
+- `event: "config_failure"`: `scope`, `generation`, `class`
+- `event: "unknown_scope"`: `scope`, `generation`, `class`
+- `event: "scope_cursor"`: `cursor_decision`, optional `reason`
+- `event: "telemetry_dropped"`: `reason`
+- `event: "telemetry_error"`: `stage`, `reason`
+
+Logs never carry Vault tokens, addresses, namespaces, raw paths, or upstream
+bodies.
 
 Exit code `0` means one claim was served (even when the result is retryable or
 terminal). Non-zero means transport failure (oversize request, expired
-deadline, malformed JSON, foreign claim kind, or usage error). The manifest
-declares `eshu_dp_vault_live_collector_` as reserved; this binary emits no
-metrics directly.
+deadline, malformed JSON, foreign claim kind, or usage error). Bounded metrics
+under `eshu_dp_vault_live_collector_` and
+`eshu_dp_secrets_iam_source_redactions_total` are returned to the host in
+`Result.Telemetry` (and dropped with a `telemetry_dropped` warning if attaching
+them would exceed the `32 MiB` wire budget). See
+[Telemetry reference](reference/telemetry.md) for the complete metric, span,
+log-key, and environment-variable contract.
 
 ### Scope cursor (`host_scope_cursor`)
 
@@ -214,7 +230,9 @@ malformed.
 
 | Dependency | Version or contract | Where pinned |
 |---|---|---|
-| `github.com/eshu-hq/eshu-sdk/collector` | `v0.3.0` | [go.mod](../go.mod) |
+| `github.com/eshu-hq/eshu-sdk/collector` | `v0.5.0` | [go.mod](../go.mod) |
+| `github.com/eshu-hq/eshu-sdk/otel` | `v0.1.0` | [go.mod](../go.mod) |
+| `github.com/eshu-hq/eshu-sdk/runtimecontract` | `v0.5.0` | [go.mod](../go.mod) |
 | `github.com/eshu-hq/eshu-sdk/factschema` | `v0.2.0` | [go.mod](../go.mod) |
 | Host protocol | `collector-sdk/v1alpha1` (`process`) | [manifest.yaml](../manifest.yaml), `cmd/collector/runner.go` |
 | Eshu core compatibility | `>=0.1.1 <0.2.0` | [manifest.yaml](../manifest.yaml) |

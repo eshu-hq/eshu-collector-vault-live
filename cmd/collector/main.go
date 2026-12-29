@@ -60,6 +60,7 @@ func runClaim(
 	if flags.NArg() > 0 {
 		return fmt.Errorf("unexpected argument %q", flags.Arg(0))
 	}
+	installOTELSilenceGuards()
 	handler := collector.Handler{Getenv: getenv, Log: stderr}
-	return serveClaim(ctx, stdin, stdout, handler.HandleWithCursor, defaultRunnerOptions())
+	return serveClaim(ctx, stdin, stdout, handler.HandleWithCursor, claimRunnerOptions(stderr, getenv))
 }

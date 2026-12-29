@@ -121,6 +121,7 @@ for platform architecture, deployment, and query guides.
 | Page | What you'll find there |
 |---|---|
 | [Deployment guide](docs/deployment.md) | Quickstart, install, config, facts, scope cursor, troubleshooting, and release |
+| [Telemetry reference](docs/reference/telemetry.md) | Emitted metrics, spans, canonical `stderr` log keys, redaction, and OTEL env vars |
 | [Example config](config.example.yaml) | Sanitized activation config matching `ParseSettings` |
 | [Contributing](CONTRIBUTING.md) | Local `make ci` checks, CI lanes, and repo rules |
 

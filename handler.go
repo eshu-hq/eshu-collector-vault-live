@@ -5,10 +5,10 @@ package collector
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"strconv"
@@ -18,6 +18,7 @@ import (
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 	sdktransport "github.com/eshu-hq/eshu-sdk/collector/transport"
 
+	"github.com/eshu-hq/eshu-collector-vault-live/document"
 	"github.com/eshu-hq/eshu-collector-vault-live/internal/scopecursor"
 )
 
@@ -57,11 +58,16 @@ type Handler struct {
 	Getenv func(string) string
 	// Now supplies the clock; nil selects time.Now.
 	Now func() time.Time
-	// Log receives one bounded JSON diagnostic line per claim; nil discards
-	// it. The binary points it at stderr, which the extension host's process
-	// runner does not surface (it keeps only a byte count), so the line helps
-	// a local run and a test, not an operator in production.
+	// Log receives canonical JSON diagnostic lines when Logger and Telemetry
+	// are unset; nil discards logs.
 	Log io.Writer
+	// Logger receives canonical trace-correlated JSON logs on stderr. When nil,
+	// Telemetry.Logger() is used if present, falling back to a canonical logger
+	// backed by Log.
+	Logger *slog.Logger
+	// Telemetry holds bounded OTEL tracer, meter, and logger handles for one
+	// claim. When nil, any Telemetry attached to ctx via WithTelemetry is used.
+	Telemetry *Telemetry
 	// NewCollector builds the collection source; nil uses NewCollector. Tests
 	// stub it to inject a fake without HTTP.
 	NewCollector func(SourceConfig) (*Collector, error)
@@ -118,15 +124,32 @@ func (h Handler) handle(
 	cursorEnabled bool,
 ) (sdk.Result, *scopecursor.Update, error) {
 	started := h.now()
+	tel := h.activeTelemetry(ctx)
+	if tel != nil {
+		ctx = WithTelemetry(ctx, tel)
+	}
+	ctx, span := tel.StartSnapshotSpan(ctx)
+	defer span.End()
+
+	protocolVersion := strings.TrimSpace(request.ProtocolVersion)
+	if protocolVersion == "" {
+		protocolVersion = sdk.ProtocolVersionV1Alpha1
+	}
 	claim := request.Claim
 	if strings.TrimSpace(claim.CollectorKind) != CollectorKind {
+		FinishSnapshotSpan(span, "error", "invalid_claim", 0, 0, "", true)
+		tel.RecordClaim(ctx, "error", "other", h.now().Sub(started))
 		return sdk.Result{}, nil, fmt.Errorf("claim.collector_kind %q is not %q", claim.CollectorKind, CollectorKind)
 	}
 	if sourceSystem := strings.TrimSpace(claim.SourceSystem); sourceSystem != "" && sourceSystem != CollectorKind {
+		FinishSnapshotSpan(span, "error", "invalid_claim", 0, 0, "", true)
+		tel.RecordClaim(ctx, "error", "other", h.now().Sub(started))
 		return sdk.Result{}, nil, fmt.Errorf("claim.source_system %q is not %q", claim.SourceSystem, CollectorKind)
 	}
 	fence, err := parseFencingToken(claim.FencingToken)
 	if err != nil {
+		FinishSnapshotSpan(span, "error", "invalid_claim", 0, 0, "", true)
+		tel.RecordClaim(ctx, "error", "other", h.now().Sub(started))
 		return sdk.Result{}, nil, err
 	}
 	// The host cursor key is stripped before strict config parsing in every
@@ -136,33 +159,32 @@ func (h Handler) handle(
 	if !cursorEnabled {
 		cursorFound = false
 	} else if invalidReason != "" {
-		scopecursor.LogDecision(h.Log, scopecursor.DecisionIgnoredInvalid, invalidReason)
+		h.logCursorDecision(ctx, tel, scopecursor.DecisionIgnoredInvalid, invalidReason)
+		tel.RecordCursorDecision(ctx, scopecursor.DecisionIgnoredInvalid)
 	}
 	settings, err := ParseSettings(config, h.getenv)
 	if err != nil {
 		// Parse errors name config keys only and never quote a configured
 		// value, so they are safe for the diagnostic log line.
-		h.logLine(map[string]any{
-			"event": "config_failure", "scope": claim.Scope.ID,
-			"generation": claim.GenerationID, "class": FailureInvalidConfig,
-		})
-		return terminalResult(claim, started, failureStatus(FailureInvalidConfig, 0, elapsedMS(started, h.now()))), nil, nil
+		h.logConfigFailure(ctx, tel, claim)
+		FinishSnapshotSpan(span, "terminal", FailureInvalidConfig, 0, 0, "", true)
+		tel.RecordClaim(ctx, "terminal", FailureInvalidConfig, h.now().Sub(started))
+		return terminalResult(protocolVersion, claim, started, failureStatus(FailureInvalidConfig, 0, elapsedMS(started, h.now()))), nil, nil
 	}
 	collector, err := h.newCollector(settings.Source)
 	if err != nil {
-		h.logLine(map[string]any{
-			"event": "config_failure", "scope": claim.Scope.ID,
-			"generation": claim.GenerationID, "class": FailureInvalidConfig,
-		})
-		return terminalResult(claim, started, failureStatus(FailureInvalidConfig, 0, elapsedMS(started, h.now()))), nil, nil
+		h.logConfigFailure(ctx, tel, claim)
+		FinishSnapshotSpan(span, "terminal", FailureInvalidConfig, 0, 0, "", true)
+		tel.RecordClaim(ctx, "terminal", FailureInvalidConfig, h.now().Sub(started))
+		return terminalResult(protocolVersion, claim, started, failureStatus(FailureInvalidConfig, 0, elapsedMS(started, h.now()))), nil, nil
 	}
 	target, err := collector.ResolveTarget(claim.Scope.ID)
 	if err != nil {
-		h.logLine(map[string]any{
-			"event": "unknown_scope", "scope": claim.Scope.ID,
-			"generation": claim.GenerationID, "class": FailureUnknownScope,
-		})
+		h.logUnknownScope(ctx, tel, claim)
+		FinishSnapshotSpan(span, "retryable", FailureUnknownScope, 0, 0, "", true)
+		tel.RecordClaim(ctx, "retryable", FailureUnknownScope, h.now().Sub(started))
 		return retryableResult(
+			protocolVersion,
 			claim,
 			started,
 			failureStatus(FailureUnknownScope, defaultRetryAfterSeconds, elapsedMS(started, h.now())),
@@ -178,20 +200,23 @@ func (h Handler) handle(
 	}
 	facts, observedAt, err := collector.Collect(ctx, target, boundary)
 	if err != nil {
-		return h.failureResult(claim, started, target, err), nil, nil
+		res, class := h.failureResultWithClass(ctx, tel, protocolVersion, claim, started, target, err)
+		outcome := "retryable"
+		if res.State == sdk.ResultTerminal {
+			outcome = "terminal"
+		}
+		FinishSnapshotSpan(span, outcome, class, 0, 0, "", true)
+		tel.RecordClaim(ctx, outcome, class, h.now().Sub(started))
+		return res, nil, nil
 	}
 	if observedAt.IsZero() {
 		observedAt = h.now()
 	}
 	freshnessHint := contentFreshnessHint(facts)
 	latency := elapsedMS(started, h.now())
-	h.logLine(map[string]any{
-		"event": "complete", "scope": target.ScopeID,
-		"generation": claim.GenerationID, "facts": len(facts), "latency_ms": latency,
-		"freshness": freshnessHint,
-	})
+	h.logComplete(ctx, tel, target.ScopeID, claim.GenerationID, len(facts), latency, freshnessHint)
 	result := sdk.Result{
-		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
+		ProtocolVersion: protocolVersion,
 		State:           sdk.ResultComplete,
 		Claim:           claim,
 		Generation: sdk.Generation{
@@ -206,14 +231,27 @@ func (h Handler) handle(
 			SourceLatencyMS: latency,
 		}},
 	}
-	if !cursorEnabled {
-		return result, nil, nil
+	var update *scopecursor.Update
+	var decision scopecursor.Decision
+	if cursorEnabled {
+		result, update, decision = planCursor(result, cursorState, cursorFound, cursorPlan{
+			fingerprint: configFingerprint(target, settings.Source.CollectorInstanceID, claim.SourceSystem),
+			now:         started,
+		})
+		h.logCursorDecision(ctx, tel, decision, "")
+		tel.RecordCursorDecision(ctx, decision)
 	}
-	result, update, decision := planCursor(result, cursorState, cursorFound, cursorPlan{
-		fingerprint: configFingerprint(target, settings.Source.CollectorInstanceID, claim.SourceSystem),
-		now:         started,
-	})
-	scopecursor.LogDecision(h.Log, decision, "")
+	tel.RecordFacts(ctx, result.Facts)
+	warningCount := countCoverageWarnings(result.Facts)
+	outcome := "complete"
+	switch {
+	case result.State == sdk.ResultUnchanged:
+		outcome = "unchanged"
+	case warningCount > 0:
+		outcome = "partial"
+	}
+	FinishSnapshotSpan(span, outcome, "", len(result.Facts), warningCount, decision, false)
+	tel.RecordClaim(ctx, outcome, "", h.now().Sub(started))
 	return result, update, nil
 }
 
@@ -234,19 +272,27 @@ func (h Handler) failureResult(
 	target TargetConfig,
 	err error,
 ) sdk.Result {
+	res, _ := h.failureResultWithClass(context.Background(), h.Telemetry, sdk.ProtocolVersionV1Alpha1, claim, started, target, err)
+	return res
+}
+
+func (h Handler) failureResultWithClass(
+	ctx context.Context,
+	tel *Telemetry,
+	protocolVersion string,
+	claim sdk.Claim,
+	started time.Time,
+	target TargetConfig,
+	err error,
+) (sdk.Result, string) {
 	classified := classifiedSourceFailure(err)
 	class := sourceErrorClass(classified)
 	latency := elapsedMS(started, h.now())
-	h.logLine(map[string]any{
-		"event": "failure", "scope": target.ScopeID,
-		"generation": claim.GenerationID, "class": class,
-		"http_status": responseStatusCode(classified), "latency_ms": latency,
-		"result": requestResult(classified),
-	})
+	h.logFailure(ctx, tel, target.ScopeID, claim.GenerationID, class, responseStatusCode(classified), latency, requestResult(classified))
 	if isTerminalClass(class) {
-		return terminalResult(claim, started, failureStatus(class, 0, latency))
+		return terminalResult(protocolVersion, claim, started, failureStatus(class, 0, latency)), class
 	}
-	return retryableResult(claim, started, failureStatus(class, retryAfterSeconds(classified), latency))
+	return retryableResult(protocolVersion, claim, started, failureStatus(class, retryAfterSeconds(classified), latency)), class
 }
 
 // configValidationError marks a static misconfiguration as terminal: retrying
@@ -357,9 +403,9 @@ func retryAfterSeconds(err error) int {
 	return defaultRetryAfterSeconds
 }
 
-func terminalResult(claim sdk.Claim, observedAt time.Time, status sdk.Status) sdk.Result {
+func terminalResult(protocolVersion string, claim sdk.Claim, observedAt time.Time, status sdk.Status) sdk.Result {
 	return sdk.Result{
-		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
+		ProtocolVersion: protocolVersion,
 		State:           sdk.ResultTerminal,
 		Claim:           claim,
 		Generation: sdk.Generation{
@@ -370,9 +416,9 @@ func terminalResult(claim sdk.Claim, observedAt time.Time, status sdk.Status) sd
 	}
 }
 
-func retryableResult(claim sdk.Claim, observedAt time.Time, status sdk.Status) sdk.Result {
+func retryableResult(protocolVersion string, claim sdk.Claim, observedAt time.Time, status sdk.Status) sdk.Result {
 	return sdk.Result{
-		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
+		ProtocolVersion: protocolVersion,
 		State:           sdk.ResultRetryable,
 		Claim:           claim,
 		Generation: sdk.Generation{
@@ -399,13 +445,12 @@ func elapsedMS(started, now time.Time) int {
 	return 0
 }
 
-func (h Handler) logLine(fields map[string]any) {
-	if h.Log == nil {
-		return
+func countCoverageWarnings(facts []sdk.Fact) int {
+	n := 0
+	for _, fact := range facts {
+		if fact.Kind == document.KindCoverageWarning {
+			n++
+		}
 	}
-	raw, err := json.Marshal(fields)
-	if err != nil {
-		return
-	}
-	_, _ = io.WriteString(h.Log, string(raw)+"\n")
+	return n
 }

@@ -38,12 +38,14 @@
 // (mount paths, role, policy, and group names, ACL path patterns, KV paths,
 // parameter and claim key names) also travel in plaintext per
 // factschema/secretsiam/v1 (v0.2.0), with email-shaped identity names
-// and credential-shaped descriptions screened out. Metric labels are bounded
-// enums only. The collector gets no
-// Postgres, graph, queue, lease, workflow, or telemetry handle, and it never
-// imports the Eshu core module (boundary_test.go enforces this). The host
-// builds the core fact envelope, validates the result, and owns claims and
-// commits.
+// and credential-shaped descriptions screened out. Metric labels and span
+// attributes are closed-set enums only. Claim execution bootstraps
+// OpenTelemetry via eshu-sdk/otel (Result.Telemetry metrics, optional OTLP
+// spans parented to host W3C trace context, and canonical trace-correlated
+// JSON slog on stderr only). The collector gets no Postgres, graph, queue,
+// lease, or workflow handle, and it never imports the Eshu core module
+// (boundary_test.go enforces this). The host builds the core fact envelope,
+// validates the result, and owns claims and commits.
 //
 // The manifest (manifest.yaml, a ComponentPackage) declares the single
 // admitted collector kind (vault_live), the digest-pinned artifact slot, and

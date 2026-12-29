@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/runtimecontract/telemetrycontract/thirdparty"
 
 	"github.com/eshu-hq/eshu-collector-vault-live/document"
 )
@@ -127,14 +128,33 @@ func hasCoverageWarning(facts []sdk.Fact) bool {
 // parseable absolute URL, so an unexpected shape is omitted rather than
 // leaked.
 func sanitizeVaultSourceURI(raw string) string {
+	safe, _ := sanitizeVaultSourceURIWithClasses(raw)
+	return safe
+}
+
+// sanitizeVaultSourceURIWithClasses strips userinfo, query, and fragment from
+// a Vault endpoint URL and reports the closed thirdparty.FieldClass* values
+// for each stripped component so redaction counters stay accurate without
+// ever recording raw URI material.
+func sanitizeVaultSourceURIWithClasses(raw string) (string, []string) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
-		return ""
+		return "", nil
 	}
 	parsed, err := url.Parse(trimmed)
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return ""
+		return "", nil
+	}
+	var classes []string
+	if parsed.User != nil {
+		classes = append(classes, thirdparty.FieldClassURIUserinfo)
+	}
+	if parsed.RawQuery != "" || parsed.ForceQuery {
+		classes = append(classes, thirdparty.FieldClassURIQuery)
+	}
+	if parsed.Fragment != "" {
+		classes = append(classes, thirdparty.FieldClassURIFragment)
 	}
 	safe := url.URL{Scheme: parsed.Scheme, Host: parsed.Host, Path: parsed.Path}
-	return safe.String()
+	return safe.String(), classes
 }

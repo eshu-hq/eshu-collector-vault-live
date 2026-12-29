@@ -23,6 +23,7 @@ func TestSDKPinsResolve(t *testing.T) {
 		"vault_acl_policy",
 		"vault_identity_entity",
 		"vault_identity_alias",
+		"vault_identity_group",
 		"vault_kv_metadata",
 		"vault_secret_engine_mount",
 		"secrets_iam_coverage_warning",
