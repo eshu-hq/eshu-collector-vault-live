@@ -14,7 +14,7 @@ import (
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 	sdktransport "github.com/eshu-hq/eshu-sdk/collector/transport"
 
-	"github.com/eshu-hq/eshu-collector-vault-live/internal/scopecursor"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 )
 
 var cursorTestEpoch = time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)

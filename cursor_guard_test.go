@@ -13,7 +13,7 @@ import (
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 
-	"github.com/eshu-hq/eshu-collector-vault-live/internal/scopecursor"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 )
 
 func TestHandleGuardMismatchForcesFullEmit(t *testing.T) {

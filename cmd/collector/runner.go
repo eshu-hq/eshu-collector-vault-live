@@ -15,7 +15,7 @@ import (
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 
 	collector "github.com/eshu-hq/eshu-collector-vault-live"
-	"github.com/eshu-hq/eshu-collector-vault-live/internal/scopecursor"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 )
 
 // Wire budgets for one claim, the same values the binary passed to the SDK

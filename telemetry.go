@@ -18,7 +18,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/eshu-hq/eshu-collector-vault-live/document"
-	"github.com/eshu-hq/eshu-collector-vault-live/internal/scopecursor"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 )
 
 // Telemetry signal names. Collector-owned metrics carry MetricsPrefix from

@@ -19,7 +19,7 @@ import (
 	sdktransport "github.com/eshu-hq/eshu-sdk/collector/transport"
 
 	"github.com/eshu-hq/eshu-collector-vault-live/document"
-	"github.com/eshu-hq/eshu-collector-vault-live/internal/scopecursor"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 )
 
 // defaultRetryAfterSeconds bounds the host backoff when upstream gives no
