@@ -3,7 +3,7 @@
 # Stable job names (same in every collector repo; only ci-complete is ever
 # required in a ruleset): lint, test, race, shell, image, boundary,
 # actionlint, govulncheck, gosec, ci-complete. The lane bodies live in
-# eshu-hq/.github go-collector-ci v2, pinned by SHA below; this file keeps
+# eshu-hq/.github go-collector-ci v3, pinned by SHA below; this file keeps
 # path selection (changes), the coverage floor, the weekly schedule
 # follow-through (file-findings), and the top-level ci-complete aggregate,
 # so the required check name never moves. Nested reusable checks surface
@@ -31,7 +31,7 @@
 #   actions/checkout v7.0.1              3d3c42e5aac5ba805825da76410c181273ba90b1
 #   dorny/paths-filter v4.0.3            ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
 # Lane bodies:
-#   eshu-hq/.github go-collector-ci v2   4d01ab90baf5dd77c21cc1ee6bdf701332613449
+#   eshu-hq/.github go-collector-ci v3   84ec542767d3c917279e78f09f7a8b15092ce055
 # Go tools (installed at the org pins inside the reusable lanes, never
 # latest): golangci-lint v2.13.0 (same binary Eshu uses; config in
 # .golangci.yml), govulncheck v1.9.0 run with -scan package (Go 1.26
@@ -118,12 +118,12 @@ jobs:
 
   go-ci:
     needs: [changes]
-    # Skipped only on docs-only PRs (no lane can be affected). On the weekly
-    # schedule changes is skipped, so schedule is pinned true and every
-    # default-on reusable lane still runs (fail closed). Each run-*
-    # mirrors the lane condition an in-repo workflow would use.
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || needs.changes.outputs.go == 'true' || needs.changes.outputs.fixtures == 'true' || needs.changes.outputs.shell == 'true' || needs.changes.outputs.deps == 'true' || needs.changes.outputs.workflows == 'true' || needs.changes.outputs.image == 'true'
-    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@4d01ab90baf5dd77c21cc1ee6bdf701332613449 # v2
+    # Runs on docs-only PRs too so the default-on docs-check lane always
+    # executes; sub-lanes gate themselves via run-*. On the weekly schedule
+    # changes is skipped, so allowing skipped changes keeps the sweep
+    # running (fail closed if changes fails).
+    if: ${{ !cancelled() && (needs.changes.result == 'success' || needs.changes.result == 'skipped') }}
+    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@84ec542767d3c917279e78f09f7a8b15092ce055 # v3
     with:
       module: eshu-collector-vault-live
       working-directory: .
