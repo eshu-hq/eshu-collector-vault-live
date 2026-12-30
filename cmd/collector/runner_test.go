@@ -14,9 +14,9 @@ import (
 	"time"
 
 	collector "github.com/eshu-hq/eshu-collector-vault-live"
-	"github.com/eshu-hq/eshu-collector-vault-live/internal/scopecursor"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 	"github.com/eshu-hq/eshu-sdk/collector/command"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 )
 
 // legacyOptions are the options the binary passed to command.Run before the

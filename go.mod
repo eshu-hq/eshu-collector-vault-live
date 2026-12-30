@@ -3,7 +3,7 @@ module github.com/eshu-hq/eshu-collector-vault-live
 go 1.26.12
 
 require (
-	github.com/eshu-hq/eshu-sdk/collector v0.5.0
+	github.com/eshu-hq/eshu-sdk/collector v0.6.0
 	github.com/eshu-hq/eshu-sdk/factschema v0.2.0
 )
 

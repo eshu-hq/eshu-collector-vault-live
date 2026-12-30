@@ -10,7 +10,7 @@ import (
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 	"github.com/eshu-hq/eshu-sdk/runtimecontract/telemetrycontract"
 
-	"github.com/eshu-hq/eshu-collector-vault-live/internal/scopecursor"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 )
 
 func (h Handler) activeTelemetry(ctx context.Context) *Telemetry {
@@ -94,16 +94,5 @@ func (h Handler) logFailure(ctx context.Context, tel *Telemetry, scopeID, genera
 }
 
 func (h Handler) logCursorDecision(ctx context.Context, tel *Telemetry, decision scopecursor.Decision, reason string) {
-	logger := h.logger(tel)
-	if logger == nil {
-		return
-	}
-	attrs := []any{
-		slog.String("event", "scope_cursor"),
-		slog.String("cursor_decision", string(decision)),
-	}
-	if reason != "" {
-		attrs = append(attrs, slog.String("reason", reason))
-	}
-	logger.InfoContext(ctx, "vault live scope cursor decision", attrs...)
+	scopecursor.LogDecisionContext(ctx, h.logger(tel), decision, reason)
 }

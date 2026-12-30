@@ -20,8 +20,6 @@ redacted facts to the Eshu host over `collector-sdk/v1alpha1` stdio.
   - `document`: Emitted fact-kind vocabulary (`9` kinds at schema `1.0.0`).
   - `runtime`: Non-secret extraction boundary types and SDK fixture-pack pin
     tests.
-  - `internal/scopecursor`: Host scope-cursor extraction, validation, and wire
-    marshaling.
 
 ## Security and secret-safety invariants
 
