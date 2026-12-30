@@ -273,6 +273,7 @@ func TestHandlerEmitsSpansMetricsRedactionsAndTraceCorrelatedLogs(t *testing.T) 
 	if len(lines) < 2 {
 		t.Fatalf("expected complete + scope_cursor log lines, got %q", h.logBuf.String())
 	}
+	var sawScopeCursor bool
 	for _, line := range lines {
 		var rec map[string]any
 		if err := json.Unmarshal([]byte(line), &rec); err != nil {
@@ -281,11 +282,23 @@ func TestHandlerEmitsSpansMetricsRedactionsAndTraceCorrelatedLogs(t *testing.T) 
 		if rec["trace_id"] != wantTraceID || rec["service_name"] != ServiceName {
 			t.Fatalf("log line missing canonical trace correlation: %s", line)
 		}
+		if rec["event"] == "scope_cursor" {
+			sawScopeCursor = true
+			if rec["severity_text"] != "INFO" {
+				t.Fatalf("scope_cursor severity_text = %v, want INFO: %s", rec["severity_text"], line)
+			}
+			if spanID, _ := rec["span_id"].(string); spanID == "" {
+				t.Fatalf("scope_cursor span_id = %v, want non-empty: %s", rec["span_id"], line)
+			}
+		}
 		for _, secret := range []string{"CANARY", "vault.internal", "127.0.0.1"} {
 			if strings.Contains(line, secret) {
 				t.Fatalf("log line leaked secret %q: %s", secret, line)
 			}
 		}
+	}
+	if !sawScopeCursor {
+		t.Fatalf("expected scope_cursor log line in stderr:\n%s", h.logBuf.String())
 	}
 
 	// Verify metrics including coverage warning and source redactions.

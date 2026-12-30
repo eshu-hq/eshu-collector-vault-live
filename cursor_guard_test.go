@@ -128,6 +128,7 @@ func TestHandleMalformedHostCursorFailsOpen(t *testing.T) {
 		{name: "unknown field", cursor: map[string]any{"cursor_value": "x", "bogus": true}, reason: scopecursor.InvalidReasonDecodeFailed},
 		{name: "oversized cursor value", cursor: map[string]any{"cursor_value": strings.Repeat("a", scopecursor.MaxCursorValueBytes+1)}, reason: scopecursor.InvalidReasonBoundsExceeded},
 		{name: "bad timestamp", cursor: map[string]any{"cursor_value": "x", "updated_at": "yesterday"}, reason: scopecursor.InvalidReasonInvalidTime},
+		{name: "invalid metadata", cursor: map[string]any{"cursor_value": "x", "metadata": map[string]any{"": "v"}}, reason: scopecursor.InvalidReasonInvalidMetadata},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
