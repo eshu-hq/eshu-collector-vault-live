@@ -41,6 +41,11 @@ With no arguments (or `--sdk-stdio`) the binary reads one
 stdout. The host owns claims and commits; this binary never commits
 facts itself.
 
+To install the binary and embedded manifest into a component
+directory, run `collector seed --dest DIR --image-ref <ref@sha256:...>`.
+The committed `manifest.yaml` keeps an all-zero placeholder digest and
+`seed` stamps the deployed image digest into `DIR/manifest.yaml`.
+
 ## Required permissions and least-privilege Vault policy
 
 Provide a short-lived, read-only Vault token via the environment
@@ -110,6 +115,21 @@ path "sys/namespaces" { capabilities = ["list"] }
 See [Deployment and Configuration](docs/deployment.md#credentials-and-least-privilege)
 for token handling, redaction (`ESHU_VAULT_LIVE_REDACTION_KEY`), and
 target options.
+
+## Environment variables
+
+| Variable | Required | Default | What it does |
+|---|---|---|---|
+| `ESHU_VAULT_LIVE_REDACTION_KEY` | Yes | None | Key material for HMAC name and path fingerprints |
+| `COLLECTOR_IMAGE_REF` | For `collector seed` without `--image-ref` | Unset | Digest-pinned image reference stamped into the seeded `manifest.yaml` |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | No | Unset (disabled) | OTLP endpoint for bounded non-fatal span export (read by `eshu-sdk/otel`) |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | No | `grpc` | OTLP transport (`grpc` or `http/protobuf`; read by `eshu-sdk/otel`) |
+| `OTEL_EXPORTER_OTLP_INSECURE` | No | `false` | Disable TLS on bare `host:port` OTLP endpoints (read by `eshu-sdk/otel`) |
+| `TRACEPARENT` | No | Unset | W3C `traceparent` fallback when request `trace_context` is absent (read by `eshu-sdk/otel`) |
+| `TRACESTATE` | No | Unset | W3C `tracestate` fallback when request `trace_context` is absent (read by `eshu-sdk/otel`) |
+
+In addition, each target in claim config names a `token_env` variable that
+supplies the read-only Vault token at claim time.
 
 ## Documentation
 

@@ -15,7 +15,7 @@
 # work); the weekly schedule runs every default-on lane (fail closed) and
 # files an issue through file-findings when the security lanes fail.
 #
-# Fixture classification (Eshu #9200 lesson: JSON under code paths is code):
+# Fixture classification (JSON and YAML under code paths are code):
 # manifest.yaml is go:embed'ed by manifest.go:13 and read by
 # manifest_test.go:56; it is also in the image class because the embed
 # means a manifest change rebuilds the image. config.example.yaml is read by
@@ -60,8 +60,7 @@ concurrency:
 
 env:
   # Minimum total statement coverage percent. Starts at the measured
-  # post-ratchet baseline (90.5 on 2026-10-28: 63.5 baseline + client, kv,
-  # and failure-path tests under #11); may only rise as tests land. The
+  # post-ratchet baseline (90.5; may only rise as tests land). The
   # finish line is 90, already cleared.
   COVERAGE_FLOOR: "90.5"
 

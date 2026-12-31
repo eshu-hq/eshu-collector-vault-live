@@ -243,6 +243,8 @@ malformed.
 Run `make ci` before tagging (runs `make lint`, `make test`, and `make race`).
 Tag `v<manifest version>` on protected `main`. The release workflow publishes
 `ghcr.io/eshu-hq/eshu-collector-vault-live` with build-provenance and SBOM
-attestations. Use `v<manifest version>-*` for QA prereleases. Resolve the
-pushed tag to a digest with `scripts/pin-digest.sh`. The manifest version, git
-tag, and pinned image digest must match.
+attestations. Use `v<manifest version>-*` for QA prereleases. Committed
+`manifest.yaml` keeps the all-zero placeholder digest (never commit a real
+digest into `manifest.yaml`); resolve the pushed tag to its immutable digest
+with `scripts/pin-digest.sh` and stamp the deployed copy via
+`collector seed --image-ref`.
