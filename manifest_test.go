@@ -179,11 +179,9 @@ func TestManifestDeclaresTheNineVaultKinds(t *testing.T) {
 
 // TestManifestDeclaresExactlyOneCollectorKind pins the host contract: a
 // satellite worker admits exactly one collector kind and fails closed
-// otherwise (the sbom satellite CrashLooped on two kinds,
-// eshu-hq/eshu-collector-sbom-attestation#6). The surviving kind is
-// runtime.CollectorKind (vault_live), the activation scope kind. The vault.*
-// document fact kinds stay emittedFacts under that scope: fact vocabulary is
-// not scheduling identity.
+// otherwise. The surviving kind is runtime.CollectorKind (vault_live), the
+// activation scope kind. The vault.* document fact kinds stay emittedFacts
+// under that scope: fact vocabulary is not scheduling identity.
 func TestManifestDeclaresExactlyOneCollectorKind(t *testing.T) {
 	t.Parallel()
 

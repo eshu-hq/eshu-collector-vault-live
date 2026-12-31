@@ -15,23 +15,24 @@
 # work); the weekly schedule runs every default-on lane (fail closed) and
 # files an issue through file-findings when the security lanes fail.
 #
-# Fixture classification (Eshu #9200 lesson: JSON under code paths is code):
+# Fixture classification (JSON and YAML under code paths are code):
 # manifest.yaml is go:embed'ed by manifest.go:13 and read by
 # manifest_test.go:56; it is also in the image class because the embed
 # means a manifest change rebuilds the image. config.example.yaml is read by
 # config_example_test.go, so edits to it must run the test lane.
 # boundary_test.go reads go.mod, but go.mod changes already run the full Go
 # lanes via the go and deps classes, so go.mod needs no fixtures entry.
-# scripts/pin-digest.sh has no test reader today, and there is no testdata/
-# tree, so a shell-only PR runs shell only. README.md is not read by any
-# test, so prose edits stay in the docs class.
+# scripts/pin-digest.sh has no test reader today, so a shell-only PR runs
+# shell only; testdata/** holds committed producer contract fixtures read by
+# TestProducerFixtureConformance, so fixture edits run test and conformance.
+# README.md is not read by any test, so prose edits stay in the docs class.
 #
 # Pinned actions (re-verify with git ls -remote when auditing; Dependabot
 # github-actions proposes weekly grouped bumps):
 #   actions/checkout v7.0.1              3d3c42e5aac5ba805825da76410c181273ba90b1
 #   dorny/paths-filter v4.0.3            ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
 # Lane bodies:
-#   eshu-hq/.github go-collector-ci v3   84ec542767d3c917279e78f09f7a8b15092ce055
+#   eshu-hq/.github go-collector-ci v3   343f038577d14aee2ea588ee4b85827cc0467a9c
 # Go tools (installed at the org pins inside the reusable lanes, never
 # latest): golangci-lint v2.13.0 (same binary Eshu uses; config in
 # .golangci.yml), govulncheck v1.9.0 run with -scan package (Go 1.26
@@ -60,8 +61,7 @@ concurrency:
 
 env:
   # Minimum total statement coverage percent. Starts at the measured
-  # post-ratchet baseline (90.5 on 2026-10-28: 63.5 baseline + client, kv,
-  # and failure-path tests under #11); may only rise as tests land. The
+  # post-ratchet baseline (90.5; may only rise as tests land). The
   # finish line is 90, already cleared.
   COVERAGE_FLOOR: "90.5"
 
@@ -95,6 +95,7 @@ jobs:
               - '.golangci.yml'
               - 'Makefile'
             fixtures:
+              - 'testdata/**'
               - 'manifest.yaml'
               - 'config.example.yaml'
             shell:
@@ -123,7 +124,7 @@ jobs:
     # changes is skipped, so allowing skipped changes keeps the sweep
     # running (fail closed if changes fails).
     if: ${{ !cancelled() && (needs.changes.result == 'success' || needs.changes.result == 'skipped') }}
-    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@84ec542767d3c917279e78f09f7a8b15092ce055 # v3
+    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@343f038577d14aee2ea588ee4b85827cc0467a9c # v3
     with:
       module: eshu-collector-vault-live
       working-directory: .
@@ -134,6 +135,8 @@ jobs:
       image-tag: eshu-collector-vault-live:ci
       run-lint: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || needs.changes.outputs.go == 'true' || needs.changes.outputs.deps == 'true' || needs.changes.outputs.workflows == 'true' }}
       run-test: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || needs.changes.outputs.go == 'true' || needs.changes.outputs.fixtures == 'true' || needs.changes.outputs.deps == 'true' || needs.changes.outputs.workflows == 'true' || needs.changes.outputs.image == 'true' }}
+      run-conformance: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || needs.changes.outputs.go == 'true' || needs.changes.outputs.fixtures == 'true' || needs.changes.outputs.deps == 'true' || needs.changes.outputs.workflows == 'true' || needs.changes.outputs.image == 'true' }}
+      conformance-command: 'go test ./... -run TestProducerFixtureConformance -count=1'
       run-race: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || needs.changes.outputs.go == 'true' || needs.changes.outputs.deps == 'true' || needs.changes.outputs.workflows == 'true' }}
       run-shell: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || needs.changes.outputs.shell == 'true' }}
       # The replace-directive ban used to live only in boundary_test.go; the

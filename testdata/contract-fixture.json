@@ -1,0 +1,1253 @@
+{
+  "claim": {
+    "attempt": 1,
+    "collector_kind": "vault_live",
+    "component_id": "dev.eshu.collector.vault-live",
+    "config_handle": "component-config:vault-test",
+    "deadline": "2026-09-01T01:00:00Z",
+    "fencing_token": "7",
+    "generation_id": "canonical-generation-fe226c46c32b0f82",
+    "instance_id": "vault-live-1",
+    "scope": {
+      "id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+      "kind": "vault_cluster"
+    },
+    "source_run_id": "run-1",
+    "source_system": "vault_live",
+    "work_item_id": "work-1"
+  },
+  "facts": [
+    {
+      "kind": "secrets_iam_coverage_warning",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "attribute_count": 0,
+        "attribute_key_fingerprints": [],
+        "collector_instance_id": "vault-live-1",
+        "error_class": "policy_parse_failed",
+        "message_fingerprint": "",
+        "message_present": false,
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "resource_scope": "acl_policies",
+        "source_state": "partial",
+        "vault_cluster_id": "vault-a",
+        "warning_kind": "partial_family"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "67b0343cc516703bf5556306b40cd2833b0abc109e7c99937a9a13d65dba504b",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "67b0343cc516703bf5556306b40cd2833b0abc109e7c99937a9a13d65dba504b",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "67b0343cc516703bf5556306b40cd2833b0abc109e7c99937a9a13d65dba504b"
+    },
+    {
+      "kind": "vault_acl_policy",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "collector_instance_id": "vault-live-1",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "policy_hash_fingerprint": "redacted:hmac-sha256:f043e0b6ee5bc808c53d1d89156e0b96fe2ac34c1647b072c3badf209f27230b",
+        "policy_join_key": "redacted:hmac-sha256:734371286112c829d7777f18f57d8cd00176b2d8694ca10e6ced7b8d16536364",
+        "policy_name": "app-read",
+        "policy_name_fingerprint": "redacted:hmac-sha256:5f0444b82c7c3acccab5f601575576c45fb2802230f6990fe16c608b7db5e040",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "rule_count": 1,
+        "rules": [
+          {
+            "allowed_parameters_keys": [
+              "version"
+            ],
+            "capabilities": [
+              "list",
+              "read"
+            ],
+            "denied_parameters_present": false,
+            "path": "secret/data/app/*",
+            "path_depth": 4,
+            "path_fingerprint": "redacted:hmac-sha256:8ab23da7713ba005e08eedbb4622d0a72ab56912bcd00c02f4fed049aa5e75d8"
+          }
+        ],
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "5cdfb6d58c2c4d44cbe916157955ed4725aa4b67478971f3db863a60ae7c9b98",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "5cdfb6d58c2c4d44cbe916157955ed4725aa4b67478971f3db863a60ae7c9b98",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "5cdfb6d58c2c4d44cbe916157955ed4725aa4b67478971f3db863a60ae7c9b98"
+    },
+    {
+      "kind": "vault_acl_policy",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "collector_instance_id": "vault-live-1",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "policy_hash_fingerprint": "redacted:hmac-sha256:6335e551afd448cdd000e1efd4c6deb025388abcda9b750b8b936d5dbff3b4b9",
+        "policy_join_key": "redacted:hmac-sha256:a2fa0690cf462f0fe5b6dd798fb24a787b50161915d443fe01771b374cd0a45a",
+        "policy_name": "broken",
+        "policy_name_fingerprint": "redacted:hmac-sha256:53cc8e295639af0eb551e98deb85f3027dc28f2a719a4c6cff8a3c629b767955",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "rule_count": 0,
+        "rules": [],
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "aff4259fa8215448625df9b8f68fe7b06c3b9fff14bd32e976d406dffca16720",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "aff4259fa8215448625df9b8f68fe7b06c3b9fff14bd32e976d406dffca16720",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "aff4259fa8215448625df9b8f68fe7b06c3b9fff14bd32e976d406dffca16720"
+    },
+    {
+      "kind": "vault_auth_mount",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "accessor": "auth_jwt_1",
+        "auth_method": "jwt",
+        "collector_instance_id": "vault-live-1",
+        "default_lease_ttl_seconds": 0,
+        "local": false,
+        "max_lease_ttl_seconds": 0,
+        "mount_accessor_fingerprint": "redacted:hmac-sha256:2fab9fdab8ca705e633499f45465b399f90c97735790e5e9d552b27b77abc869",
+        "mount_join_key": "redacted:hmac-sha256:d80344116a39377f5ac6a7c2dc5a975f8b01c010fa8ebf744e2c3d5d85217080",
+        "mount_path": "jwt/",
+        "mount_path_depth": 1,
+        "mount_path_fingerprint": "redacted:hmac-sha256:258fa1015a1e6a3a198179afc15145d46996f8fc93232e72673c56cf6bcafa0a",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "26e6102d67c5771a6d42c339aa9be698d0509efb75be9e80d518e0b304881fca",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "26e6102d67c5771a6d42c339aa9be698d0509efb75be9e80d518e0b304881fca",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "26e6102d67c5771a6d42c339aa9be698d0509efb75be9e80d518e0b304881fca"
+    },
+    {
+      "kind": "vault_auth_mount",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "accessor": "auth_kubernetes_1",
+        "auth_method": "kubernetes",
+        "collector_instance_id": "vault-live-1",
+        "default_lease_ttl_seconds": 0,
+        "description": "Primary cluster",
+        "local": false,
+        "max_lease_ttl_seconds": 0,
+        "mount_accessor_fingerprint": "redacted:hmac-sha256:95b56b443593764a02755001f8c0ceac8ef99a2b172b3d3c309222777831d82d",
+        "mount_join_key": "redacted:hmac-sha256:a1677dc16bfebfc67ed457d2bd41e23c0d43fff93e5d68fbe39bd1813a14c4ab",
+        "mount_path": "kubernetes/",
+        "mount_path_depth": 1,
+        "mount_path_fingerprint": "redacted:hmac-sha256:c133409fefeb4c11d4495d2785174ace9a1e321a3a84f6c0ff6a831cf06f57b4",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "504d839c259a1ced428c56d2727d886dbf13f8a4888c0bf096629e30fa4faf79",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "504d839c259a1ced428c56d2727d886dbf13f8a4888c0bf096629e30fa4faf79",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "504d839c259a1ced428c56d2727d886dbf13f8a4888c0bf096629e30fa4faf79"
+    },
+    {
+      "kind": "vault_auth_mount",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "accessor": "auth_userpass_1",
+        "auth_method": "userpass",
+        "collector_instance_id": "vault-live-1",
+        "default_lease_ttl_seconds": 0,
+        "local": false,
+        "max_lease_ttl_seconds": 0,
+        "mount_accessor_fingerprint": "redacted:hmac-sha256:c29de06167255d3a287b998cae09460428e15690ca041b4f63d1cab2781f1ec4",
+        "mount_join_key": "redacted:hmac-sha256:b3f51906c0db2b1a75e9ada6505aa954b285f447b5b6b01325a4e2c9f32a8838",
+        "mount_path": "userpass/",
+        "mount_path_depth": 1,
+        "mount_path_fingerprint": "redacted:hmac-sha256:1b2eb64948961ec0d95d7a5dbb2162dbb2d82c7005ea4dad7ab49b1aef938359",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "6e94f8caf25ce2e55c4de80c97d22ea86d21919ba5b0e26cd0443f97deca172a",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "6e94f8caf25ce2e55c4de80c97d22ea86d21919ba5b0e26cd0443f97deca172a",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "6e94f8caf25ce2e55c4de80c97d22ea86d21919ba5b0e26cd0443f97deca172a"
+    },
+    {
+      "kind": "vault_auth_mount",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "accessor": "auth_kubernetes_2",
+        "auth_method": "kubernetes",
+        "collector_instance_id": "vault-live-1",
+        "default_lease_ttl_seconds": 0,
+        "local": false,
+        "max_lease_ttl_seconds": 0,
+        "mount_accessor_fingerprint": "redacted:hmac-sha256:8cb0b786b5ff5732452e15b850ada988fc08699e6891af32885d4a0c571d0ce9",
+        "mount_join_key": "redacted:hmac-sha256:48be6f5c8c5e7c04f67e3d76c41795ede2d7ace5e08ad500638149b86605f31c",
+        "mount_path": "k8s-east/",
+        "mount_path_depth": 1,
+        "mount_path_fingerprint": "redacted:hmac-sha256:d63692dac474b263f341316bd6994283e320c80178c755462be20cf9198f6abd",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "73b24cc65d1af7500e4fd2d6ebe92b42202c38c143d79e220974c3ffa9999e3a",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "73b24cc65d1af7500e4fd2d6ebe92b42202c38c143d79e220974c3ffa9999e3a",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "73b24cc65d1af7500e4fd2d6ebe92b42202c38c143d79e220974c3ffa9999e3a"
+    },
+    {
+      "kind": "vault_auth_mount",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "accessor": "auth_gcp_1",
+        "auth_method": "gcp",
+        "collector_instance_id": "vault-live-1",
+        "default_lease_ttl_seconds": 0,
+        "local": false,
+        "max_lease_ttl_seconds": 0,
+        "mount_accessor_fingerprint": "redacted:hmac-sha256:39b33219f42c0caea71a43d406ec4e7dfba5d61c269d8c3be0bc793d8f1165d9",
+        "mount_join_key": "redacted:hmac-sha256:67258e5edab0b63535577f07fe83cea2c5d79d70de1b4e0d5491a34782477552",
+        "mount_path": "gcp/",
+        "mount_path_depth": 1,
+        "mount_path_fingerprint": "redacted:hmac-sha256:b3964ffeaebc01c41f2e842977114607cda2d40eae908eef73042c61b8608f2e",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "8d79917ee4712bbea260fc276b0b3e2dfe94856f00b985823b5298a58473e1de",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "8d79917ee4712bbea260fc276b0b3e2dfe94856f00b985823b5298a58473e1de",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "8d79917ee4712bbea260fc276b0b3e2dfe94856f00b985823b5298a58473e1de"
+    },
+    {
+      "kind": "vault_auth_mount",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "accessor": "auth_aws_1",
+        "auth_method": "aws",
+        "collector_instance_id": "vault-live-1",
+        "default_lease_ttl_seconds": 0,
+        "local": false,
+        "max_lease_ttl_seconds": 0,
+        "mount_accessor_fingerprint": "redacted:hmac-sha256:8c86ada7aff6ea69e5530ed2447f5c30545ac76104f47d70c529e971a8e7c6e6",
+        "mount_join_key": "redacted:hmac-sha256:aba6044d399d070c5d4668cf577e3e9055055aa1096022d25e1cddc8232919ff",
+        "mount_path": "aws/",
+        "mount_path_depth": 1,
+        "mount_path_fingerprint": "redacted:hmac-sha256:1159692cb8ddf3124bdee37a206d30d24d373d1990283932661d6c4006b50ab1",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "8feb7fccdecaad4b83d06e09216de6f51b6533ef40185571b13283512c994f40",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "8feb7fccdecaad4b83d06e09216de6f51b6533ef40185571b13283512c994f40",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "8feb7fccdecaad4b83d06e09216de6f51b6533ef40185571b13283512c994f40"
+    },
+    {
+      "kind": "vault_auth_mount",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "accessor": "auth_approle_1",
+        "auth_method": "approle",
+        "collector_instance_id": "vault-live-1",
+        "default_lease_ttl_seconds": 0,
+        "local": false,
+        "max_lease_ttl_seconds": 0,
+        "mount_accessor_fingerprint": "redacted:hmac-sha256:1d7259687809c0e17cc7cf270a3afbac08d2e9a46d1e02e9cc81ec584bc83742",
+        "mount_join_key": "redacted:hmac-sha256:438825585a031c8c1f7c0da31f90ba85f3d0b98be924e8cb624769a22dc4c749",
+        "mount_path": "approle/",
+        "mount_path_depth": 1,
+        "mount_path_fingerprint": "redacted:hmac-sha256:846b8d041ef1d73640cbaa4bc1b1c2a5bb522ffc965a923dc299dcd247ed8cae",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "967f1eb5dc0cbbf88338db4fdf4e983b4ffa98d77e3de3a4185e91acd527bd38",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "967f1eb5dc0cbbf88338db4fdf4e983b4ffa98d77e3de3a4185e91acd527bd38",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "967f1eb5dc0cbbf88338db4fdf4e983b4ffa98d77e3de3a4185e91acd527bd38"
+    },
+    {
+      "kind": "vault_auth_mount",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "accessor": "auth_oidc_1",
+        "auth_method": "oidc",
+        "collector_instance_id": "vault-live-1",
+        "default_lease_ttl_seconds": 0,
+        "local": false,
+        "max_lease_ttl_seconds": 0,
+        "mount_accessor_fingerprint": "redacted:hmac-sha256:71be3bea2277f71edc758c4899a15f50a340942d9d304be5fcfc4cc0d3c0300c",
+        "mount_join_key": "redacted:hmac-sha256:a08b9433ac275dd2af0117c1e696077925577f0a23df06266ccc9621c368cbb9",
+        "mount_path": "oidc/",
+        "mount_path_depth": 1,
+        "mount_path_fingerprint": "redacted:hmac-sha256:b1d34cdca1b6e8007f155aa21c269a4dc41b068ba515e47ee9cae022146e4337",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "fbc11feb53b4047d1d28f8432d7fdbc95a3f9ec58e742c13122fe1b862cd2f28",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "fbc11feb53b4047d1d28f8432d7fdbc95a3f9ec58e742c13122fe1b862cd2f28",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "fbc11feb53b4047d1d28f8432d7fdbc95a3f9ec58e742c13122fe1b862cd2f28"
+    },
+    {
+      "kind": "vault_auth_role",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "auth_method": "jwt",
+        "bound_audiences": [
+          "https://idp.example.test/org"
+        ],
+        "bound_claims_keys": [
+          "repository"
+        ],
+        "bound_service_account_name_count": 0,
+        "bound_service_account_name_fingerprints": [],
+        "bound_service_account_namespace_count": 0,
+        "bound_service_account_namespace_fingerprints": [],
+        "bound_service_account_selector_wildcard": false,
+        "collector_instance_id": "vault-live-1",
+        "mount_join_key": "redacted:hmac-sha256:d80344116a39377f5ac6a7c2dc5a975f8b01c010fa8ebf744e2c3d5d85217080",
+        "mount_path": "jwt/",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "policy_names": [
+          "gh-deploy"
+        ],
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "role_join_key": "redacted:hmac-sha256:a3896e8431da3aba74f4529e004a5d0a3dd54ceca997f8070e0e7e988da8faf4",
+        "role_name": "gh",
+        "role_name_fingerprint": "redacted:hmac-sha256:57f58b19de372b99c575615a6a0679d1045bfbca62ee08bbf533abb4445910a4",
+        "token_policy_count": 1,
+        "token_policy_join_keys": [
+          "redacted:hmac-sha256:16febd266b3d4e7be20cace56d6b42916c7f91959680bd1d57d2d06f40bd566a"
+        ],
+        "token_policy_name_fingerprints": [
+          "redacted:hmac-sha256:af745745026e06240089e55a2e472beb230b2f8e4a3b768ec4e87c086429f2c4"
+        ],
+        "token_ttl_seconds": 0,
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "01077a2ae95be717ca88613ec0c598d378e017aa4f2e4cfa9badab6e3ecbd690",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "01077a2ae95be717ca88613ec0c598d378e017aa4f2e4cfa9badab6e3ecbd690",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "01077a2ae95be717ca88613ec0c598d378e017aa4f2e4cfa9badab6e3ecbd690"
+    },
+    {
+      "kind": "vault_auth_role",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "auth_method": "approle",
+        "bound_service_account_name_count": 0,
+        "bound_service_account_name_fingerprints": [],
+        "bound_service_account_namespace_count": 0,
+        "bound_service_account_namespace_fingerprints": [],
+        "bound_service_account_selector_wildcard": false,
+        "collector_instance_id": "vault-live-1",
+        "mount_join_key": "redacted:hmac-sha256:438825585a031c8c1f7c0da31f90ba85f3d0b98be924e8cb624769a22dc4c749",
+        "mount_path": "approle/",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "policy_names": [
+          "ci-deploy"
+        ],
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "role_join_key": "redacted:hmac-sha256:3c78f350caf661b38ce865768589be3dc22c16a185c845540d13b5fc5b970c05",
+        "role_name": "ci",
+        "role_name_fingerprint": "redacted:hmac-sha256:feb098a574fc4d0477216f1a03a39727e0d4bee2f1ca06bdb727ee5b504c2aa7",
+        "token_policy_count": 1,
+        "token_policy_join_keys": [
+          "redacted:hmac-sha256:6a7ae296498ef800844570455e6a5d66fbbae4038d2cdbb0f37e38ca5add6b43"
+        ],
+        "token_policy_name_fingerprints": [
+          "redacted:hmac-sha256:19fac8a5c4014a5b084937a4b801d4063f2ffaf8bef0b2c664edcd9ff55e85e3"
+        ],
+        "token_ttl_seconds": 600,
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "0ccfeab38d458e618c2904818ab645f841cc351cf9cf67d47ade568e5377aa42",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "0ccfeab38d458e618c2904818ab645f841cc351cf9cf67d47ade568e5377aa42",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "0ccfeab38d458e618c2904818ab645f841cc351cf9cf67d47ade568e5377aa42"
+    },
+    {
+      "kind": "vault_auth_role",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "auth_method": "kubernetes",
+        "bound_namespaces": [
+          "batch"
+        ],
+        "bound_service_account_join_keys": [
+          "sha256:beb0e3e1a906f7f00ea8e815983b32e0d25afbc2055a00872d4e7fd8a2b46616"
+        ],
+        "bound_service_account_name_count": 1,
+        "bound_service_account_name_fingerprints": [
+          "redacted:hmac-sha256:86771dab506a621129234da42147c0cf15be6dd6898cc58eb8db896ce4316fe4"
+        ],
+        "bound_service_account_namespace_count": 1,
+        "bound_service_account_namespace_fingerprints": [
+          "redacted:hmac-sha256:81d32c3c5ce5fb5cec25bda9a641f55495674bb8a3e46abecbdc224b04b39df6"
+        ],
+        "bound_service_account_selector_wildcard": false,
+        "bound_service_accounts": [
+          "worker"
+        ],
+        "collector_instance_id": "vault-live-1",
+        "mount_join_key": "redacted:hmac-sha256:48be6f5c8c5e7c04f67e3d76c41795ede2d7ace5e08ad500638149b86605f31c",
+        "mount_path": "k8s-east/",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "policy_names": [
+          "app-read"
+        ],
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "role_join_key": "redacted:hmac-sha256:3e9f69cb016a811d7fe93e67d72b1ee751328fb76be41c91b40e57af0fc99119",
+        "role_name": "east",
+        "role_name_fingerprint": "redacted:hmac-sha256:b990b846903eddf2e24ea77c4eb300d6e5b7299e1d9ae073bc298e9a9066345f",
+        "token_policy_count": 1,
+        "token_policy_join_keys": [
+          "redacted:hmac-sha256:734371286112c829d7777f18f57d8cd00176b2d8694ca10e6ced7b8d16536364"
+        ],
+        "token_policy_name_fingerprints": [
+          "redacted:hmac-sha256:5f0444b82c7c3acccab5f601575576c45fb2802230f6990fe16c608b7db5e040"
+        ],
+        "token_ttl_seconds": 0,
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "1b1125a36b5b7588561b840b5684d6fb80586fbdf50b3845ff5d1ba31a0e6808",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "1b1125a36b5b7588561b840b5684d6fb80586fbdf50b3845ff5d1ba31a0e6808",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "1b1125a36b5b7588561b840b5684d6fb80586fbdf50b3845ff5d1ba31a0e6808"
+    },
+    {
+      "kind": "vault_auth_role",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "auth_method": "gcp",
+        "bound_gcp_service_accounts": [
+          "app@proj-1.iam.gserviceaccount.com"
+        ],
+        "bound_service_account_name_count": 0,
+        "bound_service_account_name_fingerprints": [],
+        "bound_service_account_namespace_count": 0,
+        "bound_service_account_namespace_fingerprints": [],
+        "bound_service_account_selector_wildcard": false,
+        "collector_instance_id": "vault-live-1",
+        "mount_join_key": "redacted:hmac-sha256:67258e5edab0b63535577f07fe83cea2c5d79d70de1b4e0d5491a34782477552",
+        "mount_path": "gcp/",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "policy_names": [
+          "gcp-app"
+        ],
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "role_join_key": "redacted:hmac-sha256:938135226a1db6b998bf150af9a701f7d5a6cbb9504fb5a73d1011ddb1efc68c",
+        "role_name": "gce",
+        "role_name_fingerprint": "redacted:hmac-sha256:324183142d8fd77245708ec480a430b6cb1c154c83e8c47705609722d424310b",
+        "token_policy_count": 1,
+        "token_policy_join_keys": [
+          "redacted:hmac-sha256:d7712010cad3bee70e731abaa26fb2ebfd62263cc5b40344353761c227f0e60e"
+        ],
+        "token_policy_name_fingerprints": [
+          "redacted:hmac-sha256:4ef7ea0dd6f97b2406aadb3e7add5357d7678a85dc9ceb33bcc86eb12477536f"
+        ],
+        "token_ttl_seconds": 0,
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "4d4db0464f8ad3abba7f54564c48517f797335c8f19d68a3b637f374aa7e1752",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "4d4db0464f8ad3abba7f54564c48517f797335c8f19d68a3b637f374aa7e1752",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "4d4db0464f8ad3abba7f54564c48517f797335c8f19d68a3b637f374aa7e1752"
+    },
+    {
+      "kind": "vault_auth_role",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "alias_name_source": "serviceaccount_uid",
+        "auth_method": "kubernetes",
+        "bound_audiences": [
+          "vault"
+        ],
+        "bound_namespaces": [
+          "prod"
+        ],
+        "bound_service_account_join_keys": [
+          "sha256:f22a060181274dbae6f3db4c107e425a281a8ad5d64d419302936c066430c1f9"
+        ],
+        "bound_service_account_name_count": 1,
+        "bound_service_account_name_fingerprints": [
+          "redacted:hmac-sha256:ca2a43eb69fe7f5ebad51c47fcd85811de979712031b6fb5fdc1aa95cf7db0bb"
+        ],
+        "bound_service_account_namespace_count": 1,
+        "bound_service_account_namespace_fingerprints": [
+          "redacted:hmac-sha256:8380de6745fd6792e78da1feb87cd9d7fbdd75ab3d0140629e6778f837e436fe"
+        ],
+        "bound_service_account_selector_wildcard": false,
+        "bound_service_accounts": [
+          "payments"
+        ],
+        "collector_instance_id": "vault-live-1",
+        "mount_join_key": "redacted:hmac-sha256:a1677dc16bfebfc67ed457d2bd41e23c0d43fff93e5d68fbe39bd1813a14c4ab",
+        "mount_path": "kubernetes/",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "policy_names": [
+          "app-read"
+        ],
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "role_join_key": "redacted:hmac-sha256:39878135a3ed0a4f9faf5d8ae9a9e5b66517c0809831064925a37167b08c2868",
+        "role_name": "app",
+        "role_name_fingerprint": "redacted:hmac-sha256:f98372216d416ada9c5a1fdad9e593c76cffa7b10ce77733a7f9148df922d814",
+        "token_policy_count": 1,
+        "token_policy_join_keys": [
+          "redacted:hmac-sha256:734371286112c829d7777f18f57d8cd00176b2d8694ca10e6ced7b8d16536364"
+        ],
+        "token_policy_name_fingerprints": [
+          "redacted:hmac-sha256:5f0444b82c7c3acccab5f601575576c45fb2802230f6990fe16c608b7db5e040"
+        ],
+        "token_ttl_seconds": 3600,
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "591a3233a097e01d391c58dc36d466f4dbaec9d1dfe9edfdb07045d70c033702",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "591a3233a097e01d391c58dc36d466f4dbaec9d1dfe9edfdb07045d70c033702",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "591a3233a097e01d391c58dc36d466f4dbaec9d1dfe9edfdb07045d70c033702"
+    },
+    {
+      "kind": "vault_auth_role",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "auth_method": "oidc",
+        "bound_audiences": [
+          "client-1"
+        ],
+        "bound_claims_keys": [
+          "groups"
+        ],
+        "bound_service_account_name_count": 0,
+        "bound_service_account_name_fingerprints": [],
+        "bound_service_account_namespace_count": 0,
+        "bound_service_account_namespace_fingerprints": [],
+        "bound_service_account_selector_wildcard": false,
+        "collector_instance_id": "vault-live-1",
+        "mount_join_key": "redacted:hmac-sha256:a08b9433ac275dd2af0117c1e696077925577f0a23df06266ccc9621c368cbb9",
+        "mount_path": "oidc/",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "policy_names": [
+          "web"
+        ],
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "role_join_key": "redacted:hmac-sha256:5c3cbdd7c02a01fdc701554a86b59930d0bef5f7f22b0a3b2cd010acbc7ebbb3",
+        "role_name": "web",
+        "role_name_fingerprint": "redacted:hmac-sha256:806eb2f2217668b667cd5470f4c06a1bbf058131b07f9a8598f95dfd044cfc43",
+        "token_policy_count": 1,
+        "token_policy_join_keys": [
+          "redacted:hmac-sha256:c590ecf5dcf5b5be43a1918b7a8c3b46d0ba3aa936b69ca844b234b76ea1ef48"
+        ],
+        "token_policy_name_fingerprints": [
+          "redacted:hmac-sha256:bc6bda438fcbe97ec87197d601bbffcdfbd607b68475e38d9bd596aea4acaa15"
+        ],
+        "token_ttl_seconds": 0,
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "a98666094e1a03c6911102372e8e32996da8a1e56ff84c4865fe6622642bd5c2",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "a98666094e1a03c6911102372e8e32996da8a1e56ff84c4865fe6622642bd5c2",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "a98666094e1a03c6911102372e8e32996da8a1e56ff84c4865fe6622642bd5c2"
+    },
+    {
+      "kind": "vault_auth_role",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "auth_method": "aws",
+        "bound_aws_arns": [
+          "arn:aws:iam::123456789012:role/app"
+        ],
+        "bound_service_account_name_count": 0,
+        "bound_service_account_name_fingerprints": [],
+        "bound_service_account_namespace_count": 0,
+        "bound_service_account_namespace_fingerprints": [],
+        "bound_service_account_selector_wildcard": false,
+        "collector_instance_id": "vault-live-1",
+        "mount_join_key": "redacted:hmac-sha256:aba6044d399d070c5d4668cf577e3e9055055aa1096022d25e1cddc8232919ff",
+        "mount_path": "aws/",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "policy_names": [
+          "aws-app"
+        ],
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "role_join_key": "redacted:hmac-sha256:43c08bd12c0cf480a34f9b727fa4228017abb38ee1132523e38a20831290b16f",
+        "role_name": "ec2-app",
+        "role_name_fingerprint": "redacted:hmac-sha256:7cdca04e482fdfdb24e4787a83a862b0c0355b0583b164af8f37e0c4a41b3753",
+        "token_policy_count": 1,
+        "token_policy_join_keys": [
+          "redacted:hmac-sha256:62ed39be5ac9609f894b17d0437583ab002c0d694eb5de3b9dbf83815b61b29d"
+        ],
+        "token_policy_name_fingerprints": [
+          "redacted:hmac-sha256:2d181040de991bebd4958171599107c0b1217c3b201bf742e63236c3cb8186cc"
+        ],
+        "token_ttl_seconds": 0,
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "da4965e43ce1a458d0690630244db927012a18f7ad274d70ac3a2627e56f4676",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "da4965e43ce1a458d0690630244db927012a18f7ad274d70ac3a2627e56f4676",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "da4965e43ce1a458d0690630244db927012a18f7ad274d70ac3a2627e56f4676"
+    },
+    {
+      "kind": "vault_identity_alias",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "alias_id_fingerprint": "redacted:hmac-sha256:834d7ea4f706ba59073b92ef73c9d7af81d1a7205eaf86f78b5acbc6a03611ae",
+        "alias_name_fingerprint": "redacted:hmac-sha256:b7349311281d57deeafb2127e1245cd7239fce995fa7d52963c5334b37889095",
+        "collector_instance_id": "vault-live-1",
+        "entity_join_key": "redacted:hmac-sha256:6f338638b19585c25c4850a7c1a19b566c74cfee9303acc82f0b60a0837842a8",
+        "mount_accessor": "auth_oidc_1",
+        "mount_accessor_fingerprint": "redacted:hmac-sha256:71be3bea2277f71edc758c4899a15f50a340942d9d304be5fcfc4cc0d3c0300c",
+        "mount_join_key": "redacted:hmac-sha256:c1c6a37fcd73f0409f6f92c15b4a67b7efdb1f1661cce55fb4265b800712d769",
+        "mount_path": "auth/oidc/",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "047eab16fe55984fcbac74b1e236287f9e92ca6465e99e23669ecda7484f70a7",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "047eab16fe55984fcbac74b1e236287f9e92ca6465e99e23669ecda7484f70a7",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "047eab16fe55984fcbac74b1e236287f9e92ca6465e99e23669ecda7484f70a7"
+    },
+    {
+      "kind": "vault_identity_alias",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "alias_id_fingerprint": "redacted:hmac-sha256:bf06f286a280865d4b94459f0d8363dd1cce077591a652fa43d5cf3848901883",
+        "alias_name": "7d1f-sa-uid",
+        "alias_name_fingerprint": "redacted:hmac-sha256:54afe0f1db18316544e1469c90e17fe48cdda4b6276c448f6c8de88ca65a7a4a",
+        "collector_instance_id": "vault-live-1",
+        "entity_join_key": "redacted:hmac-sha256:64fd1222ce5c3fcf35e7b2d9db344f3cd68a02e59eae6e1da068e5ea2f418c89",
+        "mount_accessor": "auth_kubernetes_1",
+        "mount_accessor_fingerprint": "redacted:hmac-sha256:95b56b443593764a02755001f8c0ceac8ef99a2b172b3d3c309222777831d82d",
+        "mount_join_key": "redacted:hmac-sha256:94945becf4b6cebf33c53a41e19a2c3569043a71f2c71f0248c57203b8b2a4dd",
+        "mount_path": "auth/kubernetes/",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "36cf5a54a18a14ff30cd97eecbedd1dc6d40e52e9277894ecc7367eb48e10274",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "36cf5a54a18a14ff30cd97eecbedd1dc6d40e52e9277894ecc7367eb48e10274",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "36cf5a54a18a14ff30cd97eecbedd1dc6d40e52e9277894ecc7367eb48e10274"
+    },
+    {
+      "kind": "vault_identity_entity",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "alias_count": 1,
+        "collector_instance_id": "vault-live-1",
+        "disabled": false,
+        "entity_id": "e1",
+        "entity_id_fingerprint": "redacted:hmac-sha256:35c2407506fef85bbe8198d652ffcfe115fefb94db2ca231f11e22e7a7947539",
+        "entity_join_key": "redacted:hmac-sha256:64fd1222ce5c3fcf35e7b2d9db344f3cd68a02e59eae6e1da068e5ea2f418c89",
+        "entity_name": "payments-svc",
+        "entity_name_fingerprint": "redacted:hmac-sha256:be91d88e133621a38ba172a09b46029221f0b6ffe1280a3174a0e05500277522",
+        "group_count": 1,
+        "group_ids": [
+          "g1"
+        ],
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "policy_names": [
+          "app-read"
+        ],
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "32794124b14e3dea76e09835e03540f71c0e2cd65ae933270dc76282817d1598",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "32794124b14e3dea76e09835e03540f71c0e2cd65ae933270dc76282817d1598",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "32794124b14e3dea76e09835e03540f71c0e2cd65ae933270dc76282817d1598"
+    },
+    {
+      "kind": "vault_identity_entity",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "alias_count": 0,
+        "collector_instance_id": "vault-live-1",
+        "disabled": false,
+        "entity_id": "e2",
+        "entity_id_fingerprint": "redacted:hmac-sha256:d0cd5917fe18daf8289406cc7e4ec64eff4a20f3bce9e7f981c806bda001a9e5",
+        "entity_join_key": "redacted:hmac-sha256:6f338638b19585c25c4850a7c1a19b566c74cfee9303acc82f0b60a0837842a8",
+        "entity_name_fingerprint": "redacted:hmac-sha256:a7bb55ae2884d4955d557d768fbc15b8c86fd87c12066639d5f3a9310adf2e2e",
+        "group_count": 0,
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "bbb20270f04b77b7201b6f22eb38681496548eaa144b733939ca1a11d4422a21",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "bbb20270f04b77b7201b6f22eb38681496548eaa144b733939ca1a11d4422a21",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "bbb20270f04b77b7201b6f22eb38681496548eaa144b733939ca1a11d4422a21"
+    },
+    {
+      "kind": "vault_identity_group",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "collector_instance_id": "vault-live-1",
+        "group_id": "g1",
+        "group_join_key": "redacted:hmac-sha256:9c0bb4e3ce51d8c1c406aeecbb989758ccf573d1b549e0022fce7c30045ea810",
+        "group_name": "payments-team",
+        "group_type": "internal",
+        "member_entity_ids": [
+          "e1"
+        ],
+        "member_group_ids": [
+          "g2"
+        ],
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "policy_join_keys": [
+          "redacted:hmac-sha256:734371286112c829d7777f18f57d8cd00176b2d8694ca10e6ced7b8d16536364"
+        ],
+        "policy_names": [
+          "app-read"
+        ],
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "83974cd08bb5c230d3fbcc059ce8325a5b35c0830e8d10421f22c0308d2ca289",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "83974cd08bb5c230d3fbcc059ce8325a5b35c0830e8d10421f22c0308d2ca289",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "83974cd08bb5c230d3fbcc059ce8325a5b35c0830e8d10421f22c0308d2ca289"
+    },
+    {
+      "kind": "vault_identity_group",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "alias_mount_accessor": "auth_oidc_1",
+        "alias_name": "Okta Admins",
+        "collector_instance_id": "vault-live-1",
+        "group_id": "g2",
+        "group_join_key": "redacted:hmac-sha256:dbca3bfe85699e90dd736001336f5f1e06c998a4be4d9c9eac7897f749cba851",
+        "group_name": "okta-admins",
+        "group_type": "external",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "e284a173c49f7d0285984c2be462dbce4fe85aecea9ae5e5a3395ea23b9d6459",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "e284a173c49f7d0285984c2be462dbce4fe85aecea9ae5e5a3395ea23b9d6459",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "e284a173c49f7d0285984c2be462dbce4fe85aecea9ae5e5a3395ea23b9d6459"
+    },
+    {
+      "kind": "vault_kv_metadata",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "cas_required": true,
+        "collector_instance_id": "vault-live-1",
+        "current_version": 2,
+        "custom_metadata_key_count": 1,
+        "custom_metadata_key_fingerprints": [
+          "redacted:hmac-sha256:9991cb02180a8b909a0ada1203133ab086353c2a90fcdce34a910583462f83c0"
+        ],
+        "custom_metadata_keys": [
+          "owner"
+        ],
+        "delete_version_after_seconds": 0,
+        "kv_path": "app/db",
+        "kv_path_fingerprint": "redacted:hmac-sha256:3aea3d0c356001eaa468c9ee02cb24b4d155c9152ccdce85a95ca21d8ee114bb",
+        "max_versions": 5,
+        "mount_join_key": "redacted:hmac-sha256:3e4b15822cbbbf0db829fad102e3dc52568313b4331ae38a05c0fa9f4aaa87a2",
+        "mount_path": "secret/",
+        "mount_path_fingerprint": "redacted:hmac-sha256:ab6c9c0b2ed787d81572fa78103839e8423ca9d8ce59e30d1eed3957d8b80a1b",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "oldest_version": 0,
+        "path_depth": 2,
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "1f6bbc121aa27e8dd9caa7ffb8d547040e09be147ba2e1124c9c7f5689971d38",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "1f6bbc121aa27e8dd9caa7ffb8d547040e09be147ba2e1124c9c7f5689971d38",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "1f6bbc121aa27e8dd9caa7ffb8d547040e09be147ba2e1124c9c7f5689971d38"
+    },
+    {
+      "kind": "vault_secret_engine_mount",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "accessor": "kv_1",
+        "collector_instance_id": "vault-live-1",
+        "default_lease_ttl_seconds": 0,
+        "description": "App secrets",
+        "engine_type": "kv",
+        "engine_version": "v0.20.0+builtin",
+        "kv_version": "2",
+        "local": false,
+        "max_lease_ttl_seconds": 0,
+        "mount_accessor_fingerprint": "redacted:hmac-sha256:32c0e60f51b8c9108542855ac023eec97f4ac6e7b428c28a3e007c13f2b76c85",
+        "mount_join_key": "redacted:hmac-sha256:3e4b15822cbbbf0db829fad102e3dc52568313b4331ae38a05c0fa9f4aaa87a2",
+        "mount_path": "secret/",
+        "mount_path_depth": 1,
+        "mount_path_fingerprint": "redacted:hmac-sha256:ab6c9c0b2ed787d81572fa78103839e8423ca9d8ce59e30d1eed3957d8b80a1b",
+        "mount_type": "kv",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "16ef9e179726e314568e492244fa60c4fcf99a6631943a954688b425d9783ace",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "16ef9e179726e314568e492244fa60c4fcf99a6631943a954688b425d9783ace",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "16ef9e179726e314568e492244fa60c4fcf99a6631943a954688b425d9783ace"
+    },
+    {
+      "kind": "vault_secret_engine_mount",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "accessor": "transit_1",
+        "collector_instance_id": "vault-live-1",
+        "configured_roles": [
+          "app-key"
+        ],
+        "default_lease_ttl_seconds": 0,
+        "engine_type": "transit",
+        "kv_version": "",
+        "local": false,
+        "max_lease_ttl_seconds": 0,
+        "mount_accessor_fingerprint": "redacted:hmac-sha256:4cf532efd67b9f9245fae364477ec9e2548a4780dc82ce5e6f39f277f3c84341",
+        "mount_join_key": "redacted:hmac-sha256:683d06859bfa987a948d0f4009cba2d9fd97349f426ca5e6729e60db4b5bde2e",
+        "mount_path": "transit/",
+        "mount_path_depth": 1,
+        "mount_path_fingerprint": "redacted:hmac-sha256:e08c5fee226d4974a38d795ac299f13bca7b9d892d4039268673df19c9888221",
+        "mount_type": "transit",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "320cb5bf730737b4ee96340259b04ae5c0ec4f90a65f7017bdb6f7c0bdcdf802",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "320cb5bf730737b4ee96340259b04ae5c0ec4f90a65f7017bdb6f7c0bdcdf802",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "320cb5bf730737b4ee96340259b04ae5c0ec4f90a65f7017bdb6f7c0bdcdf802"
+    },
+    {
+      "kind": "vault_secret_engine_mount",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "accessor": "pki_1",
+        "collector_instance_id": "vault-live-1",
+        "configured_roles": [
+          "web-server"
+        ],
+        "default_lease_ttl_seconds": 0,
+        "engine_type": "pki",
+        "kv_version": "",
+        "local": false,
+        "max_lease_ttl_seconds": 0,
+        "mount_accessor_fingerprint": "redacted:hmac-sha256:2e423011a61ce77789da30f26d8da310eea1514b82488f5a79ce4b044e5ea3bd",
+        "mount_join_key": "redacted:hmac-sha256:3b3afbc1224e500fd1e0230b2108d7ba4e9760c4bb69a12b6107650764323828",
+        "mount_path": "pki/",
+        "mount_path_depth": 1,
+        "mount_path_fingerprint": "redacted:hmac-sha256:23735ce8ffdccd4a76a655c4f932b0a6a37cd978f487145678dddd44d374210c",
+        "mount_type": "pki",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "49987f3218cfb7172206b82cc0de827a3164883f9d2ac999c82a0933c3bbb462",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "49987f3218cfb7172206b82cc0de827a3164883f9d2ac999c82a0933c3bbb462",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "49987f3218cfb7172206b82cc0de827a3164883f9d2ac999c82a0933c3bbb462"
+    },
+    {
+      "kind": "vault_secret_engine_mount",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "accessor": "cubbyhole_1",
+        "collector_instance_id": "vault-live-1",
+        "default_lease_ttl_seconds": 0,
+        "engine_type": "cubbyhole",
+        "kv_version": "",
+        "local": false,
+        "max_lease_ttl_seconds": 0,
+        "mount_accessor_fingerprint": "redacted:hmac-sha256:7c887cb79c70ed650a4670be56c4a3241bcd693b2a56f1645c316d1e455c740a",
+        "mount_join_key": "redacted:hmac-sha256:365734bd2a7bf39c896d8bb7010a9ae7fc8b33213bbc31971cab0358b14ca620",
+        "mount_path": "cubbyhole/",
+        "mount_path_depth": 1,
+        "mount_path_fingerprint": "redacted:hmac-sha256:93537ce9a877a067742b8a51caaebf53fabaa75d56054b4a0e69e15bc55e25b2",
+        "mount_type": "cubbyhole",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "bd6f8266f8b4768cec98d8e068c8c7bf8ee838c3c6b61ddf2078094e4a2b65bf",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "bd6f8266f8b4768cec98d8e068c8c7bf8ee838c3c6b61ddf2078094e4a2b65bf",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "bd6f8266f8b4768cec98d8e068c8c7bf8ee838c3c6b61ddf2078094e4a2b65bf"
+    },
+    {
+      "kind": "vault_secret_engine_mount",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "accessor": "kv_2",
+        "collector_instance_id": "vault-live-1",
+        "default_lease_ttl_seconds": 0,
+        "engine_type": "kv",
+        "kv_version": "1",
+        "local": false,
+        "max_lease_ttl_seconds": 0,
+        "mount_accessor_fingerprint": "redacted:hmac-sha256:8b2b107c4bbf1aa509f704e70786754235a0dc8c0006f4ab7bae6b303fb70721",
+        "mount_join_key": "redacted:hmac-sha256:a8d5e4f6877b00d3bd2464cecc4bd3ad129b20ae5f9e75e307b9b0962288971d",
+        "mount_path": "legacy/",
+        "mount_path_depth": 1,
+        "mount_path_fingerprint": "redacted:hmac-sha256:db909fd3fc69a7fd8c583cd3ae49ef19aaf12ff83b0d96d95dd33de23e385224",
+        "mount_type": "kv",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "c09127c29a3b4b8ccfb2fdb4835c55cd708cf7120615c7b1bacdd5533187b23c",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "c09127c29a3b4b8ccfb2fdb4835c55cd708cf7120615c7b1bacdd5533187b23c",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "c09127c29a3b4b8ccfb2fdb4835c55cd708cf7120615c7b1bacdd5533187b23c"
+    },
+    {
+      "kind": "vault_secret_engine_mount",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "accessor": "database_1",
+        "collector_instance_id": "vault-live-1",
+        "configured_roles": [
+          "readonly"
+        ],
+        "default_lease_ttl_seconds": 0,
+        "engine_type": "database",
+        "kv_version": "",
+        "local": false,
+        "max_lease_ttl_seconds": 0,
+        "mount_accessor_fingerprint": "redacted:hmac-sha256:b11d4c7de7c9e7104c4e9bad30ee493fcf8348fa81b6245533457b330907c7d6",
+        "mount_join_key": "redacted:hmac-sha256:fb0dde419853140a1ee7fe1629ee919d6e44e8f5c16e1e002f85d6b5120eef31",
+        "mount_path": "database/",
+        "mount_path_depth": 1,
+        "mount_path_fingerprint": "redacted:hmac-sha256:b64a56d3f60f68160eedf975d0af755999c350b0ead89fbd66f8191382d05f0d",
+        "mount_type": "database",
+        "namespace": "admin",
+        "namespace_depth": 1,
+        "namespace_fingerprint": "redacted:hmac-sha256:4cb59c178939c79e6cc222806b886ac13231e0011a0c216416cdf3b06e0a77e1",
+        "provider": "vault",
+        "redaction_policy_version": "secrets_iam_posture_v1",
+        "vault_cluster_id": "vault-a"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "f629badcb41ff58313e5f1135ebcc9b0de9b1aac09db75ea6eb1d0f30ded1235",
+        "generation_id": "canonical-generation-fe226c46c32b0f82",
+        "record_id": "f629badcb41ff58313e5f1135ebcc9b0de9b1aac09db75ea6eb1d0f30ded1235",
+        "scope_id": "vault_live:de7d9d02c426ac00c84465828dc7cd1050bc6dc39bc5bcdddada8405fee3c754",
+        "source_system": "vault_live",
+        "uri": "https://vault-live.example.test"
+      },
+      "stable_key": "f629badcb41ff58313e5f1135ebcc9b0de9b1aac09db75ea6eb1d0f30ded1235"
+    }
+  ],
+  "generation": {
+    "freshness_hint": "partial:210c7b9ee52d2b219b6bcc484460d0db680a49588a18de959977e7e16e6d5e2e",
+    "id": "canonical-generation-fe226c46c32b0f82",
+    "observed_at": "2000-01-01T00:00:00Z"
+  },
+  "protocol_version": "collector-sdk/v1alpha1",
+  "state": "complete",
+  "statuses": [
+    {
+      "class": "complete",
+      "fact_count": 31
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schema_version": "eshu.collector.producer_fixture_pin.v1",
+  "fixture_path": "testdata/contract-fixture.json",
+  "sha256": "ce7d453eb145b2faf721c07196acff3bdb7a0e695c2af5ab04ff1c2402bb61bb",
+  "fact_count": 31,
+  "fact_kinds": [
+    "secrets_iam_coverage_warning",
+    "vault_acl_policy",
+    "vault_auth_mount",
+    "vault_auth_role",
+    "vault_identity_alias",
+    "vault_identity_entity",
+    "vault_identity_group",
+    "vault_kv_metadata",
+    "vault_secret_engine_mount"
+  ]
+}

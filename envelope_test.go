@@ -20,10 +20,10 @@ func mustTestKey(t *testing.T) redactionKey {
 }
 
 // TestFactBuildersKeepFingerprintsOpaque proves the fingerprint boundary
-// across every Vault fact family: structural names now travel in plaintext
-// fields (eshu-hq/eshu-collector-vault-live#34), but no *_fingerprint(s) or
-// *_join_key(s) field may ever carry a raw value. It scans nested values so a
-// leak inside a fingerprint list or the ACL rules slice cannot slip past.
+// across every Vault fact family: structural names travel in plaintext fields,
+// while no *_fingerprint(s) or *_join_key(s) field may ever carry a raw value.
+// It scans nested values so a leak inside a fingerprint list or the ACL rules
+// slice cannot slip past.
 func TestFactBuildersKeepFingerprintsOpaque(t *testing.T) {
 	t.Parallel()
 
