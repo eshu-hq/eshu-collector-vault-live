@@ -102,7 +102,7 @@ An expired claim deadline is a transport failure, not a served claim.
 
 Mirrors `spec.emittedFacts` in [manifest.yaml](../manifest.yaml) (9 fact kinds,
 schema version `1.0.0`, `reported` confidence, `secretsiam/v1` from
-`github.com/eshu-hq/eshu-sdk/factschema` `v0.2.0`):
+`github.com/eshu-hq/eshu-sdk/factschema` `v0.4.0`):
 
 | Fact kind | What you get |
 |---|---|
@@ -230,10 +230,10 @@ malformed.
 
 | Dependency | Version or contract | Where pinned |
 |---|---|---|
-| `github.com/eshu-hq/eshu-sdk/collector` | `v0.6.0` | [go.mod](../go.mod) |
+| `github.com/eshu-hq/eshu-sdk/collector` | `v0.6.1-0.20261231031356-9fb3a9305f32` | [go.mod](../go.mod) |
 | `github.com/eshu-hq/eshu-sdk/otel` | `v0.1.0` | [go.mod](../go.mod) |
 | `github.com/eshu-hq/eshu-sdk/runtimecontract` | `v0.5.0` | [go.mod](../go.mod) |
-| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.2.0` | [go.mod](../go.mod) |
+| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.4.0` | [go.mod](../go.mod) |
 | Host protocol | `collector-sdk/v1alpha1` (`process`) | [manifest.yaml](../manifest.yaml), `cmd/collector/runner.go` |
 | Eshu core compatibility | `>=0.1.1 <0.2.0` | [manifest.yaml](../manifest.yaml) |
 | Producer identity | `dev.eshu.collector.vault-live`, version `0.3.0` | [manifest.yaml](../manifest.yaml) |

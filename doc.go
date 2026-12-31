@@ -37,7 +37,7 @@
 // HMAC-keyed with the deployment-scoped redaction key; structural names
 // (mount paths, role, policy, and group names, ACL path patterns, KV paths,
 // parameter and claim key names) also travel in plaintext per
-// factschema/secretsiam/v1 (v0.2.0), with email-shaped identity names
+// factschema/secretsiam/v1 (v0.4.0), with email-shaped identity names
 // and credential-shaped descriptions screened out. Metric labels and span
 // attributes are closed-set enums only. Claim execution bootstraps
 // OpenTelemetry via eshu-sdk/otel (Result.Telemetry metrics, optional OTLP
