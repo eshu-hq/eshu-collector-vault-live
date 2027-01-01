@@ -30,10 +30,6 @@ const (
 // SHA-256 metadata in testdata/.
 func TestProducerFixtureConformance(t *testing.T) {
 	manifest := loadManifest(t)
-	// manifest.yaml deliberately omits consumerContracts.reducer.phases (verified
-	// by TestManifestReleaseProvenance); populate the trusted core reducer phase
-	// on the in-memory copy so conformance.Run validates core fact authorization.
-	manifest.Spec.ConsumerContracts.Reducer.Phases = []string{"secrets_iam"}
 	schemas := vaultPayloadSchemas(t, manifest)
 	coreFacts, reserved := vaultCoreTestAuthorization(t)
 	contract := Contract()

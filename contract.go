@@ -18,7 +18,7 @@ const (
 	ComponentID = "dev.eshu.collector.vault-live"
 	// ComponentVersion is the manifest version of this collector. Keep it in
 	// sync with metadata.version in manifest.yaml.
-	ComponentVersion = "0.3.0"
+	ComponentVersion = "0.3.1"
 	// CollectorKind is the durable collector family name for live Vault
 	// metadata facts.
 	CollectorKind = runtime.CollectorKind

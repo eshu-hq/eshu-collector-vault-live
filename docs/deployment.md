@@ -236,7 +236,7 @@ malformed.
 | `github.com/eshu-hq/eshu-sdk/factschema` | `v0.4.0` | [go.mod](../go.mod) |
 | Host protocol | `collector-sdk/v1alpha1` (`process`) | [manifest.yaml](../manifest.yaml), `cmd/collector/runner.go` |
 | Eshu core compatibility | `>=0.1.1 <0.2.0` | [manifest.yaml](../manifest.yaml) |
-| Producer identity | `dev.eshu.collector.vault-live`, version `0.3.0` | [manifest.yaml](../manifest.yaml) |
+| Producer identity | `dev.eshu.collector.vault-live`, version `0.3.1` | [manifest.yaml](../manifest.yaml) |
 
 ## Release
 

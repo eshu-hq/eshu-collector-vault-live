@@ -28,7 +28,7 @@ func vaultCoreTestAuthorization(t *testing.T) (*conformance.CoreFactContext, []s
 			Emissions: []conformance.CoreFactEmission{
 				{CollectorKind: CollectorKind, SchemaVersions: []string{SchemaVersion}},
 			},
-			ReducerPhases: []string{"secrets_iam"},
+			ReducerPhases: []string{reducerConsumerPhase},
 		})
 		reserved = append(reserved, kind)
 	}
@@ -74,10 +74,6 @@ func TestConformanceHTTPFixturePack(t *testing.T) {
 	t.Parallel()
 
 	manifest := loadManifest(t)
-	// manifest.yaml deliberately omits consumerContracts.reducer.phases (verified
-	// by TestManifestReleaseProvenance); populate the trusted core reducer phase
-	// on the in-memory copy so conformance.Run validates core fact authorization.
-	manifest.Spec.ConsumerContracts.Reducer.Phases = []string{"secrets_iam"}
 	schemas := vaultPayloadSchemas(t, manifest)
 	coreFacts, reserved := vaultCoreTestAuthorization(t)
 

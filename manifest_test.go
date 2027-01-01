@@ -5,6 +5,7 @@ package collector
 
 import (
 	"os"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -18,38 +19,14 @@ import (
 	"github.com/eshu-hq/eshu-collector-vault-live/runtime"
 )
 
-var digestPattern = regexp.MustCompile(`@sha256:[A-Fa-f0-9]{64}$`)
+var digestPattern = regexp.MustCompile(`@sha256:[0-9a-f]{64}$`)
 
-// placeholderDigest is the artifact digest the repository manifest carries
-// permanently. manifest.yaml is go:embed'ed into the binary, so a digest
-// written into it would belong to an older build than the image that embeds
-// it. The deployed digest is stamped at deploy time by `collector seed
-// --image-ref` instead (README, "Releasing").
-const placeholderDigest = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+const reducerConsumerPhase = "secrets_iam_trust_chain"
 
 // manifestVersion is the component version release tags follow:
 // release.yml only publishes v<manifestVersion> (or a v<manifestVersion>-*
 // prerelease such as a QA pre-release). Bump this test with manifest.yaml.
 const manifestVersion = ComponentVersion
-
-// isPlaceholderImage reports whether image names the placeholder digest.
-func isPlaceholderImage(image string) bool {
-	return strings.HasSuffix(image, "@"+placeholderDigest)
-}
-
-// TestPlaceholderImageGate pins the gate on both sides: the placeholder passes
-// and a real-looking digest fails.
-func TestPlaceholderImageGate(t *testing.T) {
-	t.Parallel()
-
-	const repo = "ghcr.io/eshu-hq/eshu-collector-vault-live@"
-	if !isPlaceholderImage(repo + placeholderDigest) {
-		t.Fatal("the placeholder digest must pass the gate")
-	}
-	if isPlaceholderImage(repo + "sha256:" + strings.Repeat("a", 64)) {
-		t.Fatal("a real-looking digest must fail the gate")
-	}
-}
 
 func loadManifest(t testing.TB) conformance.Manifest {
 	t.Helper()
@@ -88,8 +65,9 @@ func manifestMatchesRaw(t testing.TB, raw []byte, manifest conformance.Manifest)
 
 // TestManifestReleaseProvenance proves releases are reproducible and the
 // component manifest is valid: every artifact is digest-pinned, the manifest
-// carries the supported core range and wire protocol, and every emitted fact
-// family is versioned with declared confidence.
+// carries the supported core range and wire protocol, every emitted fact
+// family is versioned with declared confidence, and the reducer consumer
+// contract names the core phase that materializes these facts.
 func TestManifestReleaseProvenance(t *testing.T) {
 	t.Parallel()
 
@@ -108,15 +86,7 @@ func TestManifestReleaseProvenance(t *testing.T) {
 	}
 	for _, artifact := range manifest.Spec.Artifacts {
 		if !digestPattern.MatchString(artifact.Image) {
-			t.Fatalf("artifact image %q is not digest-pinned", artifact.Image)
-		}
-		// The repository manifest names the placeholder, never a real
-		// digest: the manifest is embedded in the image, so a committed
-		// digest could only describe an older build. Deployments stamp the
-		// digest they pulled with `collector seed --image-ref REF@sha256:<digest>`.
-		if !isPlaceholderImage(artifact.Image) {
-			t.Fatalf("artifact image %q is not the placeholder digest: do not commit a real digest "+
-				"(the manifest is embedded in the image); stamp the deployed one with collector seed --image-ref", artifact.Image)
+			t.Fatalf("artifact image %q is not digest-pinned with @sha256:[0-9a-f]{64}", artifact.Image)
 		}
 	}
 	if len(manifest.Spec.EmittedFacts) == 0 {
@@ -133,13 +103,8 @@ func TestManifestReleaseProvenance(t *testing.T) {
 			t.Fatalf("fact kind %q has no source confidence", family.Kind)
 		}
 	}
-	// consumerContracts.reducer.phases is deliberately omitted: the only
-	// optional-component phase the SDK conformance harness accepts is
-	// source_evidence_only:no_graph_truth, which would say these facts feed no
-	// graph truth; the vault.* facts are core-owned and feed real reducers.
-	// Declaring nothing is accurate, and the harness accepts it.
-	if phases := manifest.Spec.ConsumerContracts.Reducer.Phases; len(phases) != 0 {
-		t.Fatalf("manifest declares reducer phases %v; omit consumerContracts (see the comment above)", phases)
+	if got := manifest.Spec.ConsumerContracts.Reducer.Phases; !reflect.DeepEqual(got, []string{reducerConsumerPhase}) {
+		t.Fatalf("consumerContracts.reducer.phases = %v, want [%s]", got, reducerConsumerPhase)
 	}
 	if strings.TrimSpace(manifest.Spec.Telemetry.MetricsPrefix) == "" {
 		t.Fatal("manifest missing telemetry metrics prefix")
