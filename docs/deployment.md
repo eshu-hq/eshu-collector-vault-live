@@ -26,9 +26,10 @@ collector seed --dest DIR --image-ref ghcr.io/eshu-hq/eshu-collector-vault-live@
 ```
 
 `seed` writes `DIR/collector` (mode `0755`) and `DIR/manifest.yaml` (embedded).
-Without `--image-ref`, `COLLECTOR_IMAGE_REF` supplies the reference. Because an
-image cannot embed its own digest, [manifest.yaml](../manifest.yaml) keeps an
-all-zero placeholder digest and deployments stamp the real one at seed time.
+Without `--image-ref`, `COLLECTOR_IMAGE_REF` supplies the reference.
+[manifest.yaml](../manifest.yaml) carries a digest-pinned GHCR reference (pinned
+to the published release digest after tagging), and deployments may stamp an
+override digest at seed time via `--image-ref`.
 The image entrypoint is `/usr/local/bin/collector` with default argument
 `--sdk-stdio` (see [Dockerfile](../Dockerfile)). Keep image references
 digest-pinned (`@sha256:...`).
@@ -236,15 +237,14 @@ malformed.
 | `github.com/eshu-hq/eshu-sdk/factschema` | `v0.4.0` | [go.mod](../go.mod) |
 | Host protocol | `collector-sdk/v1alpha1` (`process`) | [manifest.yaml](../manifest.yaml), `cmd/collector/runner.go` |
 | Eshu core compatibility | `>=0.1.1 <0.2.0` | [manifest.yaml](../manifest.yaml) |
-| Producer identity | `dev.eshu.collector.vault-live`, version `0.3.0` | [manifest.yaml](../manifest.yaml) |
+| Producer identity | `dev.eshu.collector.vault-live`, version `0.3.1` | [manifest.yaml](../manifest.yaml) |
 
 ## Release
 
 Run `make ci` before tagging (runs `make lint`, `make test`, and `make race`).
 Tag `v<manifest version>` on protected `main`. The release workflow publishes
 `ghcr.io/eshu-hq/eshu-collector-vault-live` with build-provenance and SBOM
-attestations. Use `v<manifest version>-*` for QA prereleases. Committed
-`manifest.yaml` keeps the all-zero placeholder digest (never commit a real
-digest into `manifest.yaml`); resolve the pushed tag to its immutable digest
-with `scripts/pin-digest.sh` and stamp the deployed copy via
-`collector seed --image-ref`.
+attestations. Use `v<manifest version>-*` for QA prereleases. After tagging,
+resolve the pushed tag to its immutable digest with `scripts/pin-digest.sh`,
+pin it in `manifest.yaml` via a follow-up PR for registry publication, or stamp
+a deployment copy with `collector seed --image-ref`.
