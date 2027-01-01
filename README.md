@@ -43,8 +43,9 @@ facts itself.
 
 To install the binary and embedded manifest into a component
 directory, run `collector seed --dest DIR --image-ref <ref@sha256:...>`.
-The committed `manifest.yaml` keeps an all-zero placeholder digest and
-`seed` stamps the deployed image digest into `DIR/manifest.yaml`.
+`manifest.yaml` carries a digest-pinned GHCR reference (updated to the
+published release digest after tagging) and `seed` stamps an override
+digest into `DIR/manifest.yaml` when `--image-ref` is supplied.
 
 ## Required permissions and least-privilege Vault policy
 

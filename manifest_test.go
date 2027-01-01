@@ -21,6 +21,30 @@ import (
 
 var digestPattern = regexp.MustCompile(`@sha256:[0-9a-f]{64}$`)
 
+// TestDigestPatternRejectsMalformedImageRefs pins both sides of digestPattern:
+// valid lowercase 64-hex digests match while uppercase, short, long, or
+// tag-only references fail.
+func TestDigestPatternRejectsMalformedImageRefs(t *testing.T) {
+	t.Parallel()
+
+	const repo = "ghcr.io/eshu-hq/eshu-collector-vault-live"
+	valid := repo + "@sha256:" + strings.Repeat("a1", 32)
+	if !digestPattern.MatchString(valid) {
+		t.Fatalf("digestPattern rejected valid lowercase ref %q", valid)
+	}
+	for name, bad := range map[string]string{
+		"uppercase hex": repo + "@sha256:" + strings.Repeat("A1", 32),
+		"63 hex chars":  repo + "@sha256:" + strings.Repeat("a", 63),
+		"65 hex chars":  repo + "@sha256:" + strings.Repeat("a", 65),
+		"tag only":      repo + ":v0.3.1",
+		"non-hex char":  repo + "@sha256:" + strings.Repeat("g", 64),
+	} {
+		if digestPattern.MatchString(bad) {
+			t.Errorf("%s: digestPattern accepted malformed ref %q", name, bad)
+		}
+	}
+}
+
 const reducerConsumerPhase = "secrets_iam_trust_chain"
 
 // manifestVersion is the component version release tags follow:
