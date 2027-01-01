@@ -22,7 +22,7 @@ spec:
     adapter: process
   artifacts:
     - platform: linux/amd64
-      image: ghcr.io/eshu-hq/eshu-collector-vault-live@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      image: ghcr.io/eshu-hq/eshu-collector-vault-live@sha256:8695b69a15abd0d98c7557664a5b9ce1cc3fde6d25d2a664d775112a2a15b638
   emittedFacts:
     - kind: vault_auth_mount
       payloadSchemaRef: vault_auth_mount

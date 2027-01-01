@@ -284,8 +284,8 @@ func TestSeedImageRefFlagWinsOverEnvironment(t *testing.T) {
 	if got, err := runSeedCmd(t, []string{"--image-ref", flagRef}, envRef); err != nil || !strings.Contains(got, flagRef) || strings.Contains(got, envRef) {
 		t.Fatalf("flag and env: err=%v, want the flag to win", err)
 	}
-	if got, err := runSeedCmd(t, nil, ""); err != nil || !strings.Contains(got, strings.Repeat("0", 64)) {
-		t.Fatalf("empty env: err=%v, want the repository placeholder unchanged", err)
+	if got, err := runSeedCmd(t, nil, ""); err != nil || !strings.Contains(got, embeddedImageRef(t)) {
+		t.Fatalf("empty env: err=%v, want the embedded manifest reference unchanged", err)
 	}
 	if _, err := runSeedCmd(t, nil, "  "); !errors.Is(err, seed.ErrInvalidImageRef) {
 		t.Fatalf("blank env error = %v, want ErrInvalidImageRef", err)
